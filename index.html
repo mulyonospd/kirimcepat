@@ -905,6 +905,8 @@
         let peer = null;
         let activeConnections = new Map();
         let peerDeviceInfo = new Map(); // peerId -> { name, icon, color, route }
+        let pendingPings = new Map();   // peerId -> timeoutId (deteksi peer tidak aktif saat refresh 1 menit)
+        let autoReconnectTargets = new Set(); // peerId yang sedang dicoba reconnect otomatis
         let myId = "";
         let wakeLock = null;
         let lastActivityTime = Date.now();
@@ -1017,7 +1019,7 @@
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 requestWakeLock();
-                // Saat HP bangun dari sleep, langsung pulihkan koneksi tanpa ganti ID & tanpa mode simulasi
+                // Saat HP bangun dari sleep, langsung pulihkan koneksi tanpa ganti ID
                 refreshConnectionKeepAlive(true);
             }
         });
@@ -1054,24 +1056,100 @@
             localStorage.setItem(STORAGE_PEERS, JSON.stringify(list));
         }
 
+        function clearPendingPing(peerId) {
+            if (pendingPings.has(peerId)) {
+                clearTimeout(pendingPings.get(peerId));
+                pendingPings.delete(peerId);
+            }
+        }
+
+        // Buang total ID perangkat yang sudah tidak aktif dari daftar terhubung, daftar tersedia, dan penyimpanan
+        function removeInactivePeer(peerId, silent = false) {
+            if (!peerId) return;
+            clearPendingPing(peerId);
+            removePeerFromStorage(peerId);
+
+            const hadActive = activeConnections.has(peerId);
+            const conn = activeConnections.get(peerId);
+            if (conn) {
+                activeConnections.delete(peerId);
+                try { conn.close(); } catch (e) {}
+            }
+
+            const hadDiscovered = discoveredDevices.has(peerId);
+            if (hadDiscovered) {
+                discoveredDevices.delete(peerId);
+            }
+
+            if (selectedChatTarget === peerId) {
+                selectedChatTarget = 'ALL';
+            }
+
+            if (hadActive) {
+                if (activeConnections.size === 0) {
+                    updateStatusUI('ready');
+                    document.getElementById('transfer-section').classList.add('hidden');
+                    document.getElementById('progress-section').classList.add('hidden');
+                    updateRightPanelVisibility();
+                }
+                renderConnectedPeers();
+                updateChatPeerStatus();
+                if (!silent) {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'info',
+                        title: currentLang === 'id'
+                            ? `Perangkat ${peerId} tidak aktif (dihapus)`
+                            : `Device ${peerId} inactive (removed)`,
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                }
+            }
+            if (hadDiscovered || hadActive) {
+                renderNearbyDevices();
+            }
+        }
+
         function reconnectSavedPeers() {
             const saved = getSavedPeers();
             saved.forEach(pid => {
-                if (pid && pid !== myId && !activeConnections.has(pid)) {
+                if (!pid || pid === myId) {
+                    if (pid) removePeerFromStorage(pid);
+                    return;
+                }
+                if (!activeConnections.has(pid)) {
                     try {
                         if (peer && !peer.destroyed && !peer.disconnected) {
+                            autoReconnectTargets.add(pid);
                             const conn = peer.connect(pid, { reliable: true });
                             setupConnection(conn);
+                            // Jika dalam 6 detik tidak berhasil tersambung, anggap perangkat sudah offline dan buang dari daftar
+                            setTimeout(() => {
+                                if (autoReconnectTargets.has(pid) && !activeConnections.has(pid)) {
+                                    autoReconnectTargets.delete(pid);
+                                    try { if (conn) conn.close(); } catch (e) {}
+                                    removeInactivePeer(pid, true);
+                                }
+                            }, 6000);
                         }
-                    } catch(e) {}
+                    } catch(e) {
+                        autoReconnectTargets.delete(pid);
+                        removeInactivePeer(pid, true);
+                    }
                 }
             });
         }
 
-        // Refresh koneksi setiap 1 menit tidak ada aktivitas (kode perangkat tetap dipertahankan)
+        // Refresh koneksi & bersihkan perangkat tidak aktif setiap 1 menit (kode perangkat tetap dipertahankan)
         function refreshConnectionKeepAlive(forceNow = false) {
             if (!myId) return;
-            if (!forceNow && isSending) return; // Jangan ganggu saat transfer aktif
+
+            // 1. Bersihkan perangkat tersedia (nearby) yang sudah tidak merespons
+            pruneStaleDevices(15000);
+
+            if (!forceNow && isSending) return; // Jangan ganggu koneksi saat transfer file sedang berjalan
 
             if (!peer || peer.destroyed) {
                 initPeer(false);
@@ -1082,27 +1160,51 @@
                     peer.reconnect();
                 } catch (e) {}
             }
-            // Kirim heartbeat ping ke semua peer aktif agar DataChannel & NAT tidak sleep
-            activeConnections.forEach((conn, pid) => {
-                if (conn && conn.open) {
-                    try { conn.send({ type: 'ping', ts: Date.now() }); } catch (e) {}
-                } else {
-                    activeConnections.delete(pid);
+
+            // 2. Cek kesehatan semua peer terhubung via heartbeat ping-pong; buang yang tidak aktif
+            const activeIds = Array.from(activeConnections.keys());
+            activeIds.forEach((pid) => {
+                const conn = activeConnections.get(pid);
+                const iceState = conn && conn.peerConnection ? conn.peerConnection.iceConnectionState : '';
+                if (!conn || !conn.open || iceState === 'failed' || iceState === 'closed' || iceState === 'disconnected') {
+                    removeInactivePeer(pid, false);
+                    return;
+                }
+                try {
+                    clearPendingPing(pid);
+                    conn.send({ type: 'ping', ts: Date.now() });
+                    // Jika tidak ada balasan pong dalam 5 detik, perangkat dianggap tidak aktif -> buang
+                    const tId = setTimeout(() => {
+                        pendingPings.delete(pid);
+                        if (!isSending && activeConnections.has(pid)) {
+                            removeInactivePeer(pid, false);
+                        }
+                    }, 5000);
+                    pendingPings.set(pid, tId);
+                } catch (e) {
+                    removeInactivePeer(pid, false);
                 }
             });
-            // Sambungkan ulang peer tersimpan yang sempat terputus
+
+            // 3. Cek ulang peer tersimpan (jika offline akan otomatis dibuang dalam 6 detik)
             setTimeout(reconnectSavedPeers, 600);
-            // Umumkan ulang keberadaan di WiFi lokal
-            publishLanPresence();
+
+            // 4. Umumkan ulang keberadaan & pancing respon perangkat aktif di WiFi lokal, lalu bersihkan lagi yang tidak merespons
+            publishLanPresence('hello');
+            setTimeout(() => pruneStaleDevices(12000), 4000);
+
             lastActivityTime = Date.now();
         }
 
-        // Cek idle setiap 15 detik; jika >= 60 detik (1 menit) tanpa aktivitas -> refresh koneksi
+        // Jalankan refresh & pembersihan perangkat tidak aktif rutin setiap 1 menit (60 detik)
         setInterval(() => {
-            if (Date.now() - lastActivityTime >= 60000) {
-                refreshConnectionKeepAlive(false);
-            }
-        }, 15000);
+            refreshConnectionKeepAlive(false);
+        }, 60000);
+
+        // Pembersihan rutin daftar perangkat tersedia (nearby) setiap 10 detik
+        setInterval(() => {
+            pruneStaleDevices(20000);
+        }, 10000);
 
         function initPeer(forceNewId = false) {
             const savedId = !forceNewId ? localStorage.getItem(STORAGE_MY_ID) : null;
@@ -1135,7 +1237,7 @@
                     updateStatusUI(activeConnections.size > 0 ? 'connected' : 'ready');
                     triggerPendingAutoConnect();
                     setTimeout(reconnectSavedPeers, 400);
-                    publishLanPresence();
+                    publishLanPresence('hello');
                 });
 
                 peer.on('connection', (connection) => {
@@ -1143,7 +1245,7 @@
                 });
 
                 peer.on('disconnected', () => {
-                    // Tetap pertahankan ID yang sama, otomatis reconnect tanpa masuk mode simulasi
+                    // Tetap pertahankan ID yang sama, otomatis reconnect
                     updateStatusUI('connecting');
                     if (reconnectTimer) clearTimeout(reconnectTimer);
                     reconnectTimer = setTimeout(() => {
@@ -1155,7 +1257,26 @@
 
                 peer.on('error', (err) => {
                     if (err.type === 'peer-unavailable') {
-                        Swal.fire({ icon: 'error', title: dictionary[currentLang].alertErrorTitle, text: 'ID tidak ditemukan atau perangkat tujuan sedang offline.', confirmButtonColor: '#4f46e5' });
+                        const matchId = err.message && err.message.match(/peer\s+([A-Z0-9-]+)/i);
+                        const unavailableId = matchId ? matchId[1].toUpperCase() : null;
+                        const isAutoReconnect = unavailableId && autoReconnectTargets.has(unavailableId);
+                        if (unavailableId) {
+                            autoReconnectTargets.delete(unavailableId);
+                            removeInactivePeer(unavailableId, true);
+                        }
+                        if (!isAutoReconnect) {
+                            Swal.fire({
+                                toast: true,
+                                position: 'top',
+                                icon: 'error',
+                                title: currentLang === 'id'
+                                    ? 'ID tidak ditemukan atau perangkat tujuan sedang offline.'
+                                    : 'ID not found or target device is offline.',
+                                showConfirmButton: false,
+                                timer: 2500,
+                                timerProgressBar: true
+                            });
+                        }
                     } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') {
                         // Jaringan sempat terputus (misal layar sleep) -> coba reconnect diam-diam tanpa ganti ID
                         updateStatusUI('connecting');
@@ -1180,6 +1301,9 @@
                 try { conn.send({ type: 'manual_disconnect' }); } catch(e) {}
                 conn.close();
             });
+            pendingPings.forEach(tId => clearTimeout(tId));
+            pendingPings.clear();
+            autoReconnectTargets.clear();
             if (peer) peer.destroy();
             activeConnections.clear();
             peerDeviceInfo.clear();
@@ -1298,7 +1422,7 @@
                 if (lanPresenceInterval) clearInterval(lanPresenceInterval);
                 lanPresenceInterval = setInterval(() => {
                     publishLanPresence('presence');
-                    pruneStaleDevices();
+                    pruneStaleDevices(20000);
                 }, 6000);
             } catch (e) {
                 console.warn('LAN Auto-Discovery fallback to BroadcastChannel:', e);
@@ -1326,11 +1450,11 @@
             }
         }
 
-        function pruneStaleDevices() {
+        function pruneStaleDevices(maxAgeMs = 20000) {
             const now = Date.now();
             let changed = false;
             discoveredDevices.forEach((dev, id) => {
-                if (dev.lastSeen && now - dev.lastSeen > 22000) {
+                if (!dev.lastSeen || now - dev.lastSeen > maxAgeMs) {
                     discoveredDevices.delete(id);
                     changed = true;
                 }
@@ -1536,6 +1660,8 @@
                 try { peer.reconnect(); } catch (e) {}
             }
 
+            // Pastikan bukan ditandai sebagai background auto-reconnect karena ini aksi manual user
+            autoReconnectTargets.delete(targetId);
             updateStatusUI('connecting');
             const connection = peer.connect(targetId, { reliable: true });
             setupConnection(connection);
@@ -1571,6 +1697,8 @@
         function setupConnection(connection) {
             if (!connection) return;
             connection.on('open', () => {
+                autoReconnectTargets.delete(connection.peer);
+                clearPendingPing(connection.peer);
                 activeConnections.set(connection.peer, connection);
                 // Kirim info nama perangkat segera setelah terhubung
                 try {
@@ -1581,6 +1709,7 @@
             });
             connection.on('data', (data) => {
                 markActivity();
+                clearPendingPing(connection.peer);
                 handleIncomingData(data, connection.peer);
             });
             connection.on('close', () => handlePeerDisconnection(connection.peer, false));
@@ -1611,7 +1740,9 @@
         }
 
         function handlePeerDisconnection(peerId, isManual = false) {
+            clearPendingPing(peerId);
             if (isManual) removePeerFromStorage(peerId);
+            if (!activeConnections.has(peerId)) return;
             activeConnections.delete(peerId);
             if (selectedChatTarget === peerId) selectedChatTarget = 'ALL';
             if (activeConnections.size === 0) {
@@ -2062,7 +2193,10 @@
                 }
                 return;
             }
-            if (message.type === 'pong') return;
+            if (message.type === 'pong') {
+                clearPendingPing(senderPeerId);
+                return;
+            }
 
             if (message.type === 'device_info') {
                 if (senderPeerId) {
@@ -2461,15 +2595,23 @@
             if (popup) popup.classList.add('hidden');
         }
 
-        // Klik di luar popup chat akan hide jendela chat (kecuali klik di modal Swal)
+        // Klik di luar popup chat akan hide jendela chat; klik di dalam popup (termasuk bintang, pin, dll) tetap menampilkan chat
         document.addEventListener('click', function(e) {
             const popup = document.getElementById('chat-popup');
             const fab = document.getElementById('chat-fab');
             if (!popup || popup.classList.contains('hidden')) return;
-            if (e.target.closest('.swal2-container')) return;
-            if (!popup.contains(e.target) && !fab.contains(e.target)) {
-                hideChatPopup();
-            }
+
+            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+            const clickedInsidePopup = path.includes(popup) || popup.contains(e.target);
+            const clickedFab = path.includes(fab) || fab.contains(e.target);
+            const clickedSwal = path.some(el => el && el.classList && el.classList.contains('swal2-container'))
+                || (e.target && e.target.closest && e.target.closest('.swal2-container'));
+
+            if (clickedInsidePopup || clickedFab || clickedSwal) return;
+            // Jika elemen target terlepas dari DOM karena re-render tombol di dalam chat, jangan hide popup
+            if (e.target && !document.body.contains(e.target)) return;
+
+            hideChatPopup();
         });
 
         function updateChatUnreadBadge() {
@@ -3072,6 +3214,12 @@
             const chatInput = document.getElementById('chat-input');
             if (chatInput) {
                 chatInput.addEventListener('input', autoResizeChatInput);
+            }
+            const chatPopupEl = document.getElementById('chat-popup');
+            if (chatPopupEl) {
+                chatPopupEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                });
             }
         });
 
