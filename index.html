@@ -248,51 +248,49 @@
                 </div>
             </div>
 
-            <!-- File Input -->
-            <label id="drop-zone" class="flex flex-col items-center justify-center w-full h-24 sm:h-28 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all group">
-                <div class="flex flex-col items-center justify-center pt-3 pb-4">
-                    <i class="fa-solid fa-cloud-arrow-up text-2xl sm:text-3xl text-gray-400 group-hover:text-indigo-500 mb-1 sm:mb-2 transition-colors"></i>
-                    <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-semibold text-center px-4"><span id="txt-select-file">Pilih Satu/Banyak File</span></p>
-                </div>
-                <input id="file-input" type="file" class="hidden" multiple onchange="handleFileSelect(event)" />
-            </label>
+            <!-- Compact 1-Row File Browse & Send Controls (Mobile & Desktop) -->
+            <div class="flex flex-row items-stretch gap-1.5 sm:gap-2 w-full">
+                <label id="drop-zone" class="flex-1 min-w-0 flex flex-row items-center justify-center gap-1.5 sm:gap-2 px-2 py-1.5 sm:px-3 sm:py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all group">
+                    <i class="fa-solid fa-cloud-arrow-up text-base sm:text-xl text-gray-400 group-hover:text-indigo-500 transition-colors flex-shrink-0"></i>
+                    <p class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-semibold truncate"><span id="txt-select-file">Pilih File</span></p>
+                    <input id="file-input" type="file" class="hidden" multiple onchange="handleFileSelect(event)" />
+                </label>
 
-            <!-- Staging Section (Queue before send) -->
-            <div id="staging-section" class="hidden p-2 sm:p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 animate-fade-in shadow-inner">
-                <div class="flex justify-between items-center mb-2">
-                    <h3 class="text-xs sm:text-sm font-bold text-gray-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-list-check text-indigo-500"></i> <span id="txt-stage-title">Antrean File</span>
-                    </h3>
-                </div>
-                <div class="flex flex-wrap gap-1.5 text-[10px] sm:text-xs mb-2">
-                    <button onclick="stageSelectAll()" class="px-1.5 py-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition shadow-sm" id="txt-stage-sel-all">Pilih Semua</button>
-                    <button onclick="stageDeselectAll()" class="px-1.5 py-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition shadow-sm" id="txt-stage-desel">Batal Pilih</button>
-                    <button onclick="stageInvert()" class="px-1.5 py-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition shadow-sm" id="txt-stage-inv">Balikkan</button>
-                    <div class="flex-grow"></div>
-                    <button onclick="stageDeleteSelected()" class="px-1.5 py-1 bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-800 transition font-bold shadow-sm" id="txt-stage-del-sel"><i class="fa-solid fa-xmark mr-1"></i>Hapus</button>
-                    <button onclick="stageClearAll()" class="px-1.5 py-1 bg-red-500 text-white rounded hover:bg-red-600 transition font-bold shadow-sm" id="txt-stage-clear"><i class="fa-solid fa-trash mr-1"></i>Bersihkan</button>
-                </div>
-                <div id="staging-list" class="flex flex-col gap-1.5 max-h-[15rem] overflow-y-auto pr-1 pb-1"></div>
-            </div>
-
-            <div class="flex gap-2 w-full">
-                <button id="btn-send" onclick="sendSelectedStagedFiles()" disabled class="flex-grow bg-gradient-to-r from-pink-500 to-pink-600 hover:from-pink-600 hover:to-pink-700 text-white font-bold py-3 sm:py-4 rounded-xl shadow-md shadow-pink-200 dark:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2 text-sm sm:text-lg">
-                    <i class="fa-regular fa-paper-plane"></i> 
-                    <div class="flex flex-col items-center leading-tight">
-                        <span id="txt-btn-send-main">Kirim File (0) ke (0) Perangkat</span>
-                        <span id="txt-btn-send-size" class="text-[10px] font-normal text-pink-100">0 Bytes</span>
+                <button id="btn-send" onclick="sendSelectedStagedFiles()" disabled class="flex-1 min-w-0 bg-gradient-to-r from-pink-500 to-pink-600 hover:from-pink-600 hover:to-pink-700 text-white font-bold px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl shadow-md shadow-pink-200 dark:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-1.5 text-xs sm:text-sm">
+                    <i class="fa-regular fa-paper-plane flex-shrink-0 text-xs sm:text-sm"></i> 
+                    <div class="flex flex-col items-start sm:items-center leading-tight min-w-0 overflow-hidden">
+                        <span id="txt-btn-send-main" class="truncate w-full text-[11px] sm:text-xs">Kirim (0) ke (0)</span>
+                        <span id="txt-btn-send-size" class="text-[9px] font-normal text-pink-100 truncate">0 Bytes</span>
                     </div>
                 </button>
                 
-                <button id="btn-pause" onclick="togglePauseTransfer()" class="hidden w-16 sm:w-20 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition-all flex flex-col justify-center items-center gap-1 flex-shrink-0">
-                    <i class="fa-solid fa-pause text-lg"></i>
-                    <span class="text-[10px]" id="txt-btn-pause">Pause</span>
+                <button id="btn-pause" onclick="togglePauseTransfer()" class="hidden px-2.5 py-1.5 sm:px-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition-all flex flex-col justify-center items-center flex-shrink-0">
+                    <i class="fa-solid fa-pause text-xs sm:text-sm"></i>
+                    <span class="text-[9px]" id="txt-btn-pause">Pause</span>
                 </button>
                 
-                <button id="btn-stop" onclick="stopTransfer()" class="hidden w-16 sm:w-20 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl shadow-md transition-all flex flex-col justify-center items-center gap-1 flex-shrink-0">
-                    <i class="fa-solid fa-stop text-lg"></i>
-                    <span class="text-[10px]" id="txt-btn-stop">Stop</span>
+                <button id="btn-stop" onclick="stopTransfer()" class="hidden px-2.5 py-1.5 sm:px-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl shadow-md transition-all flex flex-col justify-center items-center flex-shrink-0">
+                    <i class="fa-solid fa-stop text-xs sm:text-sm"></i>
+                    <span class="text-[9px]" id="txt-btn-stop">Stop</span>
                 </button>
+            </div>
+
+            <!-- Staging Section (Queue before send) -->
+            <div id="staging-section" class="hidden p-2 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 animate-fade-in shadow-inner">
+                <div class="flex justify-between items-center mb-1.5">
+                    <h3 class="text-xs font-bold text-gray-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check text-indigo-500"></i> <span id="txt-stage-title">Antrean File</span>
+                    </h3>
+                </div>
+                <div class="flex flex-wrap gap-1 text-[10px] sm:text-xs mb-1.5">
+                    <button onclick="stageSelectAll()" class="px-1.5 py-0.5 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition shadow-sm" id="txt-stage-sel-all">Pilih Semua</button>
+                    <button onclick="stageDeselectAll()" class="px-1.5 py-0.5 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition shadow-sm" id="txt-stage-desel">Batal Pilih</button>
+                    <button onclick="stageInvert()" class="px-1.5 py-0.5 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition shadow-sm" id="txt-stage-inv">Balikkan</button>
+                    <div class="flex-grow"></div>
+                    <button onclick="stageDeleteSelected()" class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-800 transition font-bold shadow-sm" id="txt-stage-del-sel"><i class="fa-solid fa-xmark mr-1"></i>Hapus</button>
+                    <button onclick="stageClearAll()" class="px-1.5 py-0.5 bg-red-500 text-white rounded hover:bg-red-600 transition font-bold shadow-sm" id="txt-stage-clear"><i class="fa-solid fa-trash mr-1"></i>Bersihkan</button>
+                </div>
+                <div id="staging-list" class="flex flex-col gap-1 max-h-[15rem] overflow-y-auto pr-1 pb-1"></div>
             </div>
         </div>
 
@@ -360,6 +358,87 @@
     <!-- Footer -->
     <div class="mt-3 mb-2 text-white/80 dark:text-white/60 text-[10px] sm:text-xs max-w-lg mx-auto text-center bg-black/20 py-2 px-3 rounded-xl backdrop-blur-sm relative z-10 flex-shrink-0">
         <p id="txt-footer-info"><i class="fa-solid fa-circle-info mr-1"></i> Hubungkan ke banyak perangkat sekaligus. P2P Multi-Peer Transfer (Tanpa Server).</p>
+    </div>
+
+
+    <!-- ================= FLOATING CHAT BUTTON & POPUP ================= -->
+    <button id="chat-fab" onclick="toggleChatPopup(event)" class="fixed bottom-4 right-4 z-40 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-r from-indigo-600 to-pink-500 hover:from-indigo-700 hover:to-pink-600 text-white shadow-2xl flex items-center justify-center transition-transform hover:scale-110 border-2 border-white/40" style="width:3.25rem;height:3.25rem;" title="Buka Chat">
+        <i class="fa-solid fa-comments text-xl"></i>
+        <span id="chat-unread-badge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center shadow border border-white">0</span>
+    </button>
+
+    <div id="chat-popup" class="hidden fixed bottom-20 right-3 sm:right-4 z-50 w-[calc(100vw-1.5rem)] max-w-sm sm:max-w-md h-[70vh] max-h-[540px] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden animate-fade-in">
+        <!-- Chat Header -->
+        <div class="bg-gradient-to-r from-indigo-600 to-pink-500 text-white px-3 py-2.5 flex items-center justify-between flex-shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-comments text-base"></i>
+                <div class="leading-tight min-w-0">
+                    <h3 class="text-sm font-bold truncate">Chat P2P</h3>
+                    <p id="chat-peer-status" class="text-[10px] text-white/85 truncate">Belum ada perangkat terhubung</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button onclick="clearChatHistory()" class="text-[11px] bg-white/20 hover:bg-white/30 px-2 py-1 rounded-lg font-semibold transition flex items-center gap-1" title="Bersihkan Riwayat Chat">
+                    <i class="fa-solid fa-trash-can"></i> <span>Clear</span>
+                </button>
+                <button onclick="hideChatPopup()" class="w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition" title="Tutup">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Messages Area -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2 bg-gray-50 dark:bg-gray-950/60">
+            <p id="chat-empty-hint" class="text-xs text-gray-400 dark:text-gray-500 italic text-center my-auto">Belum ada pesan. Mulai obrolan 2 arah di sini.</p>
+        </div>
+
+        <!-- Reply Preview Banner -->
+        <div id="chat-reply-banner" class="hidden px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/70 border-t border-indigo-200 dark:border-indigo-800 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 border-l-2 border-indigo-500 pl-2">
+                <span id="chat-reply-sender" class="font-bold text-indigo-700 dark:text-indigo-300 block text-[10px]"></span>
+                <span id="chat-reply-text" class="text-gray-600 dark:text-gray-300 truncate block text-[11px]"></span>
+            </div>
+            <button onclick="cancelChatReply()" class="text-gray-400 hover:text-red-500 flex-shrink-0 p-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <!-- Recording Indicator -->
+        <div id="chat-recording-bar" class="hidden px-3 py-1.5 bg-red-50 dark:bg-red-950/60 border-t border-red-200 dark:border-red-800 flex items-center justify-between text-xs text-red-600 dark:text-red-400 font-semibold">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span> Merekam suara... <span id="chat-rec-timer">00:00</span></span>
+            <div class="flex items-center gap-1.5">
+                <button onclick="cancelAudioRecording()" class="px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-[11px]">Batal</button>
+                <button onclick="stopAndSendAudioRecording()" class="px-2 py-0.5 rounded bg-red-500 text-white text-[11px]">Kirim</button>
+            </div>
+        </div>
+
+        <!-- Formatting & Attachment Toolbar -->
+        <div class="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between gap-1 flex-shrink-0">
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="applyChatFormat('bold')" class="w-7 h-7 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold" title="Tebal (**teks**)">B</button>
+                <button type="button" onclick="applyChatFormat('italic')" class="w-7 h-7 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs italic font-serif" title="Miring (*teks*)">I</button>
+                <button type="button" onclick="applyChatFormat('underline')" class="w-7 h-7 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs underline" title="Garis Bawah (__teks__)">U</button>
+            </div>
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="document.getElementById('chat-image-input').click()" class="w-7 h-7 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-indigo-600 dark:text-indigo-400 text-xs" title="Lampirkan Gambar / Picture">
+                    <i class="fa-regular fa-image"></i>
+                </button>
+                <button type="button" onclick="document.getElementById('chat-file-input').click()" class="w-7 h-7 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-emerald-600 dark:text-emerald-400 text-xs" title="Lampirkan File">
+                    <i class="fa-solid fa-paperclip"></i>
+                </button>
+                <button type="button" id="chat-rec-btn" onclick="toggleAudioRecording()" class="w-7 h-7 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-pink-600 dark:text-pink-400 text-xs" title="Rekam Suara">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+                <input id="chat-image-input" type="file" accept="image/*" class="hidden" onchange="handleChatAttachment(event, 'image')" />
+                <input id="chat-file-input" type="file" class="hidden" onchange="handleChatAttachment(event, 'file')" />
+            </div>
+        </div>
+
+        <!-- Chat Input Box -->
+        <div class="p-2 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 flex items-end gap-1.5 flex-shrink-0">
+            <textarea id="chat-input" rows="1" placeholder="Ketik pesan... (Enter kirim, Shift+Enter baris baru)" class="flex-1 resize-none max-h-24 text-xs sm:text-sm px-2.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 focus:outline-none focus:border-indigo-500"></textarea>
+            <button type="button" onclick="sendChatMessage()" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center flex-shrink-0 transition shadow">
+                <i class="fa-solid fa-paper-plane text-xs"></i>
+            </button>
+        </div>
     </div>
 
     <!-- ================= MODALS ================= -->
@@ -799,8 +878,51 @@
             return `${l1}${l2}-${n1}${n2}`;
         }
 
-        function initPeer() {
-            myId = generateId();
+        const STORAGE_MY_ID = 'kirimcepat_my_id';
+        const STORAGE_PEERS = 'kirimcepat_connected_peers';
+        const STORAGE_CHAT = 'kirimcepat_chat_history';
+
+        function getSavedPeers() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_PEERS) || '[]'); } catch(e) { return []; }
+        }
+        function savePeerToStorage(peerId) {
+            const list = getSavedPeers();
+            if (!list.includes(peerId)) {
+                list.push(peerId);
+                localStorage.setItem(STORAGE_PEERS, JSON.stringify(list));
+            }
+        }
+        function removePeerFromStorage(peerId) {
+            const list = getSavedPeers().filter(id => id !== peerId);
+            localStorage.setItem(STORAGE_PEERS, JSON.stringify(list));
+        }
+
+        function reconnectSavedPeers() {
+            const saved = getSavedPeers();
+            saved.forEach(pid => {
+                if (pid && pid !== myId && !activeConnections.has(pid)) {
+                    try {
+                        if (isMockMode) {
+                            const mockConn = {
+                                peer: pid, open: true, dataChannel: { bufferedAmount: 0 },
+                                send: function(data) { setTimeout(() => handleIncomingData(data, pid), 20); },
+                                close: function() { this.open = false; handlePeerDisconnection(pid, false); }
+                            };
+                            activeConnections.set(pid, mockConn);
+                            onPeerConnected(pid);
+                        } else if (peer && !peer.destroyed) {
+                            const conn = peer.connect(pid, { reliable: true });
+                            setupConnection(conn);
+                        }
+                    } catch(e) {}
+                }
+            });
+        }
+
+        function initPeer(forceNewId = false) {
+            const savedId = !forceNewId ? localStorage.getItem(STORAGE_MY_ID) : null;
+            myId = savedId || generateId();
+            localStorage.setItem(STORAGE_MY_ID, myId);
             document.getElementById('my-id-display').innerText = myId;
             document.getElementById('zoom-id-display').innerText = myId;
             generateQRCode(myId);
@@ -820,6 +942,7 @@
                     if (!isMockMode) {
                         updateStatusUI('ready');
                         triggerPendingAutoConnect();
+                        setTimeout(reconnectSavedPeers, 400);
                     }
                 });
                 peer.on('connection', (connection) => {
@@ -851,16 +974,22 @@
         }
 
         function regenerateID() {
+            activeConnections.forEach(conn => {
+                try { conn.send({ type: 'manual_disconnect' }); } catch(e) {}
+                conn.close();
+            });
             if (peer) peer.destroy();
-            activeConnections.forEach(conn => conn.close());
             activeConnections.clear();
+            localStorage.removeItem(STORAGE_MY_ID);
+            localStorage.removeItem(STORAGE_PEERS);
             
             document.getElementById('transfer-section').classList.add('hidden');
             document.getElementById('progress-section').classList.add('hidden');
             updateRightPanelVisibility();
             
-            initPeer();
+            initPeer(true);
             renderConnectedPeers();
+            updateChatPeerStatus();
             Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'ID Baru Dibuat!', showConfirmButton: false, timer: 1500 });
         }
 
@@ -1102,28 +1231,35 @@
                 activeConnections.set(connection.peer, connection);
                 onPeerConnected(connection.peer);
             });
-            connection.on('data', (data) => handleIncomingData(data));
-            connection.on('close', () => handlePeerDisconnection(connection.peer));
-            connection.on('error', (err) => handlePeerDisconnection(connection.peer));
+            connection.on('data', (data) => handleIncomingData(data, connection.peer));
+            connection.on('close', () => handlePeerDisconnection(connection.peer, false));
+            connection.on('error', (err) => handlePeerDisconnection(connection.peer, false));
         }
 
         function onPeerConnected(peerId) {
+            savePeerToStorage(peerId);
             updateStatusUI('connected');
             document.getElementById('peer-id-input').value = "";
             document.getElementById('transfer-section').classList.remove('hidden');
             updateRightPanelVisibility();
             renderConnectedPeers();
             renderNearbyDevices();
+            updateChatPeerStatus();
             Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Terhubung ke ${peerId}`, showConfirmButton: false, timer: 2000 });
         }
 
         function disconnectPeer(peerId) {
+            removePeerFromStorage(peerId);
             const conn = activeConnections.get(peerId);
-            if (conn) conn.close();
-            handlePeerDisconnection(peerId);
+            if (conn) {
+                try { conn.send({ type: 'manual_disconnect' }); } catch(e) {}
+                conn.close();
+            }
+            handlePeerDisconnection(peerId, true);
         }
 
-        function handlePeerDisconnection(peerId) {
+        function handlePeerDisconnection(peerId, isManual = false) {
+            if (isManual) removePeerFromStorage(peerId);
             activeConnections.delete(peerId);
             if (activeConnections.size === 0) {
                 updateStatusUI('ready');
@@ -1133,6 +1269,7 @@
             }
             renderConnectedPeers();
             renderNearbyDevices();
+            updateChatPeerStatus();
             Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: `Terputus dari ${peerId}`, showConfirmButton: false, timer: 2000 });
         }
 
@@ -1550,7 +1687,15 @@
             conn.send({ type: 'eof' });
         }
 
-        function handleIncomingData(message) {
+        function handleIncomingData(message, senderPeerId = '') {
+            if (message.type === 'manual_disconnect') {
+                if (senderPeerId) removePeerFromStorage(senderPeerId);
+                return;
+            }
+            if (message.type === 'chat') {
+                receiveChatMessage(message, senderPeerId);
+                return;
+            }
             if (message.type === 'metadata') {
                 incomingFileInfo = message;
                 incomingFileData = new Array(message.totalChunks);
@@ -1838,12 +1983,416 @@
             }
         }
 
+
+        // --- 13. TWO-WAY P2P CHAT SYSTEM ---
+        let chatMessages = [];
+        let chatReplyTarget = null;
+        let chatUnreadCount = 0;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let recTimerInterval = null;
+        let recSeconds = 0;
+        let isRecordingCanceled = false;
+
+        function loadChatHistory() {
+            try {
+                const raw = localStorage.getItem(STORAGE_CHAT);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) chatMessages = parsed;
+                }
+            } catch (e) { chatMessages = []; }
+            renderChatMessages();
+        }
+
+        function saveChatHistory() {
+            try {
+                // Simpan maksimal 100 pesan terakhir agar tidak melebihi kuota localStorage
+                const toSave = chatMessages.slice(-100);
+                localStorage.setItem(STORAGE_CHAT, JSON.stringify(toSave));
+            } catch (e) {
+                // Jika kuota penuh karena lampiran besar, simpan versi teksnya saja
+                try {
+                    const lightweight = chatMessages.slice(-50).map(m => ({ ...m, attachmentData: m.attachmentData && m.attachmentData.length > 200000 ? null : m.attachmentData }));
+                    localStorage.setItem(STORAGE_CHAT, JSON.stringify(lightweight));
+                } catch (e2) {}
+            }
+        }
+
+        function updateChatPeerStatus() {
+            const el = document.getElementById('chat-peer-status');
+            if (!el) return;
+            const peers = Array.from(activeConnections.keys());
+            if (peers.length === 0) {
+                el.innerText = currentLang === 'id' ? 'Belum ada perangkat terhubung' : 'No devices connected';
+            } else {
+                el.innerText = `${peers.length} terhubung: ${peers.join(', ')}`;
+            }
+        }
+
+        function toggleChatPopup(e) {
+            if (e) e.stopPropagation();
+            const popup = document.getElementById('chat-popup');
+            if (popup.classList.contains('hidden')) {
+                popup.classList.remove('hidden');
+                chatUnreadCount = 0;
+                updateChatUnreadBadge();
+                scrollChatToBottom();
+                setTimeout(() => document.getElementById('chat-input').focus(), 100);
+            } else {
+                hideChatPopup();
+            }
+        }
+
+        function hideChatPopup() {
+            const popup = document.getElementById('chat-popup');
+            if (popup) popup.classList.add('hidden');
+        }
+
+        // Klik di luar popup chat akan hide jendela chat
+        document.addEventListener('click', function(e) {
+            const popup = document.getElementById('chat-popup');
+            const fab = document.getElementById('chat-fab');
+            if (!popup || popup.classList.contains('hidden')) return;
+            if (!popup.contains(e.target) && !fab.contains(e.target)) {
+                hideChatPopup();
+            }
+        });
+
+        function updateChatUnreadBadge() {
+            const badge = document.getElementById('chat-unread-badge');
+            if (!badge) return;
+            if (chatUnreadCount > 0) {
+                badge.innerText = chatUnreadCount > 99 ? '99+' : chatUnreadCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function clearChatHistory() {
+            chatMessages = [];
+            localStorage.removeItem(STORAGE_CHAT);
+            cancelChatReply();
+            renderChatMessages();
+        }
+
+        function applyChatFormat(type) {
+            const input = document.getElementById('chat-input');
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const selected = input.value.substring(start, end) || 'teks';
+            let wrapper = '';
+            if (type === 'bold') wrapper = '**';
+            else if (type === 'italic') wrapper = '*';
+            else if (type === 'underline') wrapper = '__';
+            const replacement = `${wrapper}${selected}${wrapper}`;
+            input.value = input.value.substring(0, start) + replacement + input.value.substring(end);
+            input.focus();
+            input.setSelectionRange(start + wrapper.length, start + wrapper.length + selected.length);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatChatText(rawText) {
+            let safe = escapeHtml(rawText);
+            // Auto-linkify URL (http/https/www) siap klik tanpa copas
+            safe = safe.replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi, (url) => {
+                const href = url.startsWith('http') ? url : 'https://' + url;
+                return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="underline text-blue-200 dark:text-blue-300 hover:opacity-80 break-all" onclick="event.stopPropagation()">${url}</a>`;
+            });
+            // Format tebal (**teks**), garis bawah (__teks__), miring (*teks*)
+            safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/__(.+?)__/g, '<u>$1</u>');
+            safe = safe.replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
+            safe = safe.replace(/
+/g, '<br>');
+            return safe;
+        }
+
+        function setChatReply(msgId) {
+            const target = chatMessages.find(m => m.id === msgId);
+            if (!target) return;
+            chatReplyTarget = {
+                id: target.id,
+                sender: target.isMe ? (myId + ' (Anda)') : target.sender,
+                preview: target.text || (target.attachmentName ? `[Lampiran: ${target.attachmentName}]` : '[Pesan]')
+            };
+            document.getElementById('chat-reply-sender').innerText = 'Membalas ' + chatReplyTarget.sender;
+            document.getElementById('chat-reply-text').innerText = chatReplyTarget.preview;
+            document.getElementById('chat-reply-banner').classList.remove('hidden');
+            document.getElementById('chat-input').focus();
+        }
+
+        function cancelChatReply() {
+            chatReplyTarget = null;
+            document.getElementById('chat-reply-banner').classList.add('hidden');
+        }
+
+        function copyChatMessage(msgId) {
+            const target = chatMessages.find(m => m.id === msgId);
+            if (!target) return;
+            const textToCopy = target.text || target.attachmentName || '';
+            if (!textToCopy) return;
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Pesan disalin!', showConfirmButton: false, timer: 1500 });
+            });
+        }
+
+        function broadcastChatPayload(payload) {
+            const targetPeers = Array.from(activeConnections.values());
+            if (targetPeers.length === 0) {
+                Swal.fire({ toast: true, position: 'top', icon: 'warning', title: 'Belum ada perangkat terhubung!', showConfirmButton: false, timer: 2000 });
+                return false;
+            }
+            targetPeers.forEach(conn => {
+                if (conn && conn.open) {
+                    try { conn.send(payload); } catch (e) {}
+                }
+            });
+            return true;
+        }
+
+        function sendChatMessage(attachment = null) {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text && !attachment) return;
+
+            const msgObj = {
+                id: 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                sender: myId,
+                text: text,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                replyTo: chatReplyTarget ? { ...chatReplyTarget } : null,
+                attachmentType: attachment ? attachment.type : null,
+                attachmentName: attachment ? attachment.name : null,
+                attachmentMime: attachment ? attachment.mime : null,
+                attachmentData: attachment ? attachment.data : null
+            };
+
+            const sent = broadcastChatPayload({ type: 'chat', ...msgObj });
+            if (!sent) return;
+
+            chatMessages.push({ ...msgObj, isMe: true });
+            saveChatHistory();
+            renderChatMessages();
+            scrollChatToBottom();
+
+            input.value = '';
+            input.style.height = 'auto';
+            cancelChatReply();
+        }
+
+        function receiveChatMessage(message, senderPeerId) {
+            // Hindari duplikasi di mode simulasi loopback
+            if (chatMessages.some(m => m.id === message.id)) return;
+            const msgObj = {
+                id: message.id || ('msg_' + Date.now()),
+                sender: message.sender || senderPeerId || 'Peer',
+                text: message.text || '',
+                time: message.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                replyTo: message.replyTo || null,
+                attachmentType: message.attachmentType || null,
+                attachmentName: message.attachmentName || null,
+                attachmentMime: message.attachmentMime || null,
+                attachmentData: message.attachmentData || null,
+                isMe: false
+            };
+            chatMessages.push(msgObj);
+            saveChatHistory();
+            renderChatMessages();
+            scrollChatToBottom();
+            playSuccessSound();
+
+            const popup = document.getElementById('chat-popup');
+            if (popup && popup.classList.contains('hidden')) {
+                chatUnreadCount++;
+                updateChatUnreadBadge();
+            }
+        }
+
+        function handleChatAttachment(event, kind) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            if (file.size > 15 * 1024 * 1024) {
+                Swal.fire('Info', 'Ukuran lampiran chat maksimal 15 MB. Gunakan kirim file utama untuk file besar.', 'info');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                sendChatMessage({
+                    type: kind,
+                    name: file.name,
+                    mime: file.type,
+                    data: reader.result
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function toggleAudioRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                stopAndSendAudioRecording();
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                Swal.fire('Error', 'Browser tidak mendukung rekam suara.', 'error');
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioChunks = [];
+                isRecordingCanceled = false;
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+                mediaRecorder.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    clearInterval(recTimerInterval);
+                    document.getElementById('chat-recording-bar').classList.add('hidden');
+                    if (isRecordingCanceled || audioChunks.length === 0) return;
+                    const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        sendChatMessage({
+                            type: 'audio',
+                            name: `rekaman_${Date.now()}.webm`,
+                            mime: blob.type,
+                            data: reader.result
+                        });
+                    };
+                    reader.readAsDataURL(blob);
+                };
+                mediaRecorder.start();
+                recSeconds = 0;
+                document.getElementById('chat-rec-timer').innerText = '00:00';
+                document.getElementById('chat-recording-bar').classList.remove('hidden');
+                recTimerInterval = setInterval(() => {
+                    recSeconds++;
+                    const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+                    const s = String(recSeconds % 60).padStart(2, '0');
+                    document.getElementById('chat-rec-timer').innerText = `${m}:${s}`;
+                }, 1000);
+            } catch (err) {
+                Swal.fire('Error', 'Izin mikrofon ditolak atau tidak tersedia.', 'error');
+            }
+        }
+
+        function stopAndSendAudioRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                isRecordingCanceled = false;
+                mediaRecorder.stop();
+            }
+        }
+
+        function cancelAudioRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                isRecordingCanceled = true;
+                mediaRecorder.stop();
+            }
+        }
+
+        function renderChatMessages() {
+            const container = document.getElementById('chat-messages');
+            if (!container) return;
+            if (chatMessages.length === 0) {
+                container.innerHTML = `<p id="chat-empty-hint" class="text-xs text-gray-400 dark:text-gray-500 italic text-center my-auto">Belum ada pesan. Mulai obrolan 2 arah di sini.</p>`;
+                return;
+            }
+            container.innerHTML = '';
+            chatMessages.forEach(msg => {
+                const wrap = document.createElement('div');
+                wrap.className = `flex flex-col max-w-[85%] ${msg.isMe ? 'self-end items-end' : 'self-start items-start'}`;
+
+                let replyHtml = '';
+                if (msg.replyTo) {
+                    replyHtml = `
+                        <div class="mb-1 px-2 py-1 rounded-lg text-[10px] border-l-2 ${msg.isMe ? 'bg-indigo-700/60 border-pink-300 text-indigo-100' : 'bg-gray-100 dark:bg-gray-700 border-indigo-500 text-gray-600 dark:text-gray-300'}">
+                            <span class="font-bold block">${escapeHtml(msg.replyTo.sender)}</span>
+                            <span class="line-clamp-2 break-words">${escapeHtml(msg.replyTo.preview)}</span>
+                        </div>`;
+                }
+
+                let attachHtml = '';
+                if (msg.attachmentType === 'image' && msg.attachmentData) {
+                    attachHtml = `
+                        <div class="mb-1">
+                            <a href="${msg.attachmentData}" download="${escapeHtml(msg.attachmentName || 'image.png')}" title="Klik untuk unduh gambar">
+                                <img src="${msg.attachmentData}" alt="${escapeHtml(msg.attachmentName || 'image')}" class="max-h-48 rounded-lg border border-white/20 object-contain" />
+                            </a>
+                        </div>`;
+                } else if (msg.attachmentType === 'audio' && msg.attachmentData) {
+                    attachHtml = `
+                        <div class="mb-1 flex flex-col gap-1">
+                            <audio controls src="${msg.attachmentData}" class="max-w-full h-8"></audio>
+                            <a href="${msg.attachmentData}" download="${escapeHtml(msg.attachmentName || 'audio.webm')}" class="text-[10px] underline opacity-85">Unduh rekaman</a>
+                        </div>`;
+                } else if (msg.attachmentType === 'file' && msg.attachmentData) {
+                    attachHtml = `
+                        <a href="${msg.attachmentData}" download="${escapeHtml(msg.attachmentName || 'file')}" class="mb-1 flex items-center gap-2 px-2.5 py-1.5 rounded-lg ${msg.isMe ? 'bg-indigo-700/70 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100'} text-xs hover:opacity-90">
+                            <i class="fa-solid fa-file-arrow-down"></i>
+                            <span class="truncate max-w-[180px] underline">${escapeHtml(msg.attachmentName || 'Lampiran')}</span>
+                        </a>`;
+                }
+
+                const textHtml = msg.text ? `<div class="text-xs sm:text-sm break-words leading-relaxed">${formatChatText(msg.text)}</div>` : '';
+                const bubbleClass = msg.isMe
+                    ? 'bg-indigo-600 text-white rounded-2xl rounded-br-sm'
+                    : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded-2xl rounded-bl-sm';
+
+                wrap.innerHTML = `
+                    <span class="text-[10px] text-gray-400 mb-0.5 px-1">${msg.isMe ? 'Anda' : escapeHtml(msg.sender)} • ${escapeHtml(msg.time)}</span>
+                    <div class="${bubbleClass} px-3 py-2 shadow-sm relative group">
+                        ${replyHtml}
+                        ${attachHtml}
+                        ${textHtml}
+                        <div class="flex items-center justify-end gap-2 mt-1 pt-1 border-t ${msg.isMe ? 'border-white/15 text-indigo-100' : 'border-gray-100 dark:border-gray-700 text-gray-400'} text-[10px]">
+                            <button onclick="setChatReply('${msg.id}')" class="hover:opacity-100 opacity-75 flex items-center gap-0.5" title="Balas / Tag Pesan">
+                                <i class="fa-solid fa-reply"></i> Balas
+                            </button>
+                            <button onclick="copyChatMessage('${msg.id}')" class="hover:opacity-100 opacity-75 flex items-center gap-0.5" title="Salin Pesan">
+                                <i class="fa-regular fa-copy"></i> Salin
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(wrap);
+            });
+        }
+
+        function scrollChatToBottom() {
+            const container = document.getElementById('chat-messages');
+            if (container) container.scrollTop = container.scrollHeight;
+        }
+
+        // Enter untuk kirim, Shift+Enter untuk baris baru
+        document.addEventListener('DOMContentLoaded', () => {
+            const chatInput = document.getElementById('chat-input');
+            if (chatInput) {
+                chatInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendChatMessage();
+                    }
+                });
+            }
+        });
+
         // --- INIT ---
         window.onload = () => {
             setLanguage('id'); 
             checkUrlForAutoConnect();
             initPeer();
             setupDragAndDrop();
+            loadChatHistory();
+            updateChatPeerStatus();
         };
 
     </script>
