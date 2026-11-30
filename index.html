@@ -29,6 +29,9 @@
     
     <!-- PeerJS for WebRTC -->
     <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+
+    <!-- MQTT.js for Zero-Click Same-WiFi Auto-Discovery -->
+    <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
     
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -103,11 +106,19 @@
             height: auto !important;
             display: block;
         }
+        .chat-highlight {
+            animation: chatPulse 1.4s ease;
+        }
+        @keyframes chatPulse {
+            0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
+            50% { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
     </style>
 </head>
 <body class="text-gray-800 dark:text-gray-200 antialiased flex flex-col items-center min-h-screen py-2 px-2 sm:py-3 sm:px-4 relative overflow-x-hidden">
 
-    <!-- Top Bar: Theme & Language Switcher (Non-overlapping on mobile portrait & landscape) -->
+    <!-- Top Bar: Theme & Language Switcher -->
     <div class="w-full max-w-6xl mx-auto flex items-center justify-between mb-2 z-10 px-1 flex-shrink-0">
         <button onclick="toggleTheme()" class="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center bg-white/30 dark:bg-black/40 backdrop-blur-md rounded-full shadow-lg text-indigo-700 dark:text-yellow-400 hover:scale-110 transition-all border border-white/20" title="Ganti Tema">
             <i id="theme-icon" class="fa-solid fa-moon text-sm sm:text-lg"></i>
@@ -155,12 +166,13 @@
                     </span>
                 </div>
                 
-                <div class="flex items-center gap-2 mb-2">
+                <div class="flex items-center gap-2 mb-1">
                     <span id="my-id-display" class="text-2xl sm:text-4xl font-bold text-indigo-700 dark:text-indigo-300 tracking-wider">-----</span>
                     <button onclick="copyMyId()" class="text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-200 transition" title="Salin Link & Kode">
                         <i class="fa-regular fa-copy text-lg sm:text-xl"></i>
                     </button>
                 </div>
+                <p id="my-device-name-label" class="text-[10px] text-gray-500 dark:text-gray-400 mb-2 truncate max-w-full"></p>
                 
                 <div class="flex flex-wrap gap-2">
                     <button onclick="regenerateID()" class="text-xs sm:text-sm bg-indigo-200 dark:bg-indigo-700 hover:bg-indigo-300 dark:hover:bg-indigo-600 text-indigo-800 dark:text-indigo-100 px-3 py-1.5 rounded-lg transition font-bold flex items-center justify-center gap-1.5 shadow-sm">
@@ -196,9 +208,9 @@
                 </button>
             </div>
 
-            <!-- Nearby Devices List & WiFi SSID Info -->
+            <!-- Nearby Devices List & WiFi LAN Auto-Discovery Info -->
             <div class="bg-gray-50 dark:bg-gray-800/50 rounded-xl py-1.5 px-2 sm:py-2 sm:px-3 border border-gray-100 dark:border-gray-700">
-                <div class="flex justify-between items-center mb-1.5">
+                <div class="flex justify-between items-center mb-1.5 flex-wrap gap-1">
                     <div class="flex items-center gap-2">
                         <p class="text-[10px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
                             <i class="fa-solid fa-satellite-dish"></i> <span id="txt-nearby-devices">Perangkat Tersedia</span>
@@ -216,8 +228,8 @@
                         </div>
                     </div>
                 </div>
-                <div id="nearby-list" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto pr-1">
-                    <p id="txt-no-devices" class="text-xs text-gray-400 dark:text-gray-500 italic text-center py-2">Belum ada perangkat terdeteksi.</p>
+                <div id="nearby-list" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1">
+                    <p id="txt-no-devices" class="text-xs text-gray-400 dark:text-gray-500 italic text-center py-2">Mencari perangkat di jaringan WiFi yang sama...</p>
                 </div>
             </div>
         </div>
@@ -243,12 +255,12 @@
                         <button onclick="peerInvert()" class="px-2 py-0.5 bg-green-200 dark:bg-green-800 text-green-900 dark:text-green-100 rounded font-semibold hover:bg-green-300 transition" id="txt-peer-inv">Balik</button>
                     </div>
                 </div>
-                <div id="connected-peers-list" class="flex flex-col gap-1.5 max-h-32 overflow-y-auto pr-1">
+                <div id="connected-peers-list" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1">
                     <!-- Dynamic multi-peer list injected here -->
                 </div>
             </div>
 
-            <!-- Compact 1-Row File Browse & Send Controls (Mobile & Desktop) -->
+            <!-- Compact 1-Row File Browse & Send Controls -->
             <div class="flex flex-row items-stretch gap-1.5 sm:gap-2 w-full">
                 <label id="drop-zone" class="flex-1 min-w-0 flex flex-row items-center justify-center gap-1.5 sm:gap-2 px-2 py-1.5 sm:px-3 sm:py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all group">
                     <i class="fa-solid fa-cloud-arrow-up text-base sm:text-xl text-gray-400 group-hover:text-indigo-500 transition-colors flex-shrink-0"></i>
@@ -356,18 +368,23 @@
     </div>
 
     <!-- Footer -->
-    <div class="mt-3 mb-2 text-white/80 dark:text-white/60 text-[10px] sm:text-xs max-w-lg mx-auto text-center bg-black/20 py-2 px-3 rounded-xl backdrop-blur-sm relative z-10 flex-shrink-0">
-        <p id="txt-footer-info"><i class="fa-solid fa-circle-info mr-1"></i> Hubungkan ke banyak perangkat sekaligus. P2P Multi-Peer Transfer (Tanpa Server).</p>
+    <div class="mt-3 mb-16 sm:mb-2 text-white/80 dark:text-white/60 text-[10px] sm:text-xs max-w-lg mx-auto text-center bg-black/20 py-2 px-3 rounded-xl backdrop-blur-sm relative z-10 flex-shrink-0">
+        <p id="txt-footer-info"><i class="fa-solid fa-circle-info mr-1"></i> Hubungkan ke banyak perangkat sekaligus. P2P Multi-Peer Transfer (WiFi Lokal Prioritas).</p>
     </div>
 
 
+    <!-- ================= FLOATING SOUND ON/OFF BUTTON (LEFT, SAME ROW & SIZE AS CHAT) ================= -->
+    <button id="sound-fab" onclick="toggleSound()" class="fixed bottom-4 left-4 z-40 rounded-full bg-gradient-to-r from-indigo-600 to-pink-500 hover:from-indigo-700 hover:to-pink-600 text-white shadow-2xl flex items-center justify-center transition-transform hover:scale-110 border-2 border-white/40" style="width:3.25rem;height:3.25rem;" title="Sound On/Off" aria-label="Sound On/Off">
+        <i id="sound-icon" class="fa-solid fa-volume-high text-xl"></i>
+    </button>
+
     <!-- ================= FLOATING CHAT BUTTON & POPUP ================= -->
-    <button id="chat-fab" onclick="toggleChatPopup(event)" class="fixed bottom-4 right-4 z-40 w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-r from-indigo-600 to-pink-500 hover:from-indigo-700 hover:to-pink-600 text-white shadow-2xl flex items-center justify-center transition-transform hover:scale-110 border-2 border-white/40" style="width:3.25rem;height:3.25rem;" title="Buka Chat">
+    <button id="chat-fab" onclick="toggleChatPopup(event)" class="fixed bottom-4 right-4 z-40 rounded-full bg-gradient-to-r from-indigo-600 to-pink-500 hover:from-indigo-700 hover:to-pink-600 text-white shadow-2xl flex items-center justify-center transition-transform hover:scale-110 border-2 border-white/40" style="width:3.25rem;height:3.25rem;" title="Buka Chat" aria-label="Buka Chat">
         <i class="fa-solid fa-comments text-xl"></i>
         <span id="chat-unread-badge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center shadow border border-white">0</span>
     </button>
 
-    <div id="chat-popup" class="hidden fixed bottom-20 right-3 sm:right-4 z-50 w-[calc(100vw-1.5rem)] max-w-sm sm:max-w-md h-[70vh] max-h-[540px] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden animate-fade-in">
+    <div id="chat-popup" class="hidden fixed bottom-20 right-3 sm:right-4 z-50 w-[calc(100vw-1.5rem)] max-w-sm sm:max-w-md h-[74vh] max-h-[580px] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden animate-fade-in">
         <!-- Chat Header -->
         <div class="bg-gradient-to-r from-indigo-600 to-pink-500 text-white px-3 py-2.5 flex items-center justify-between flex-shrink-0">
             <div class="flex items-center gap-2 min-w-0">
@@ -378,6 +395,9 @@
                 </div>
             </div>
             <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button id="chat-star-filter-btn" onclick="toggleStarFilter()" class="text-[11px] bg-white/20 hover:bg-white/30 px-2 py-1 rounded-lg font-semibold transition flex items-center gap-1" title="Filter Pesan Berbintang">
+                    <i class="fa-regular fa-star"></i>
+                </button>
                 <button onclick="clearChatHistory()" class="text-[11px] bg-white/20 hover:bg-white/30 px-2 py-1 rounded-lg font-semibold transition flex items-center gap-1" title="Bersihkan Riwayat Chat">
                     <i class="fa-solid fa-trash-can"></i> <span>Clear</span>
                 </button>
@@ -387,9 +407,40 @@
             </div>
         </div>
 
+        <!-- Chat Target Selector (Shown when > 1 peer connected) -->
+        <div id="chat-target-bar" class="hidden px-3 py-1.5 bg-indigo-50 dark:bg-gray-800 border-b border-indigo-100 dark:border-gray-700 flex items-center gap-2 text-xs flex-shrink-0">
+            <span class="font-semibold text-indigo-700 dark:text-indigo-300 flex-shrink-0"><i class="fa-solid fa-users mr-1"></i>Kirim ke:</span>
+            <select id="chat-target-select" onchange="onChatTargetChange()" class="flex-1 min-w-0 text-xs bg-white dark:bg-gray-900 border border-indigo-200 dark:border-gray-600 rounded-lg px-2 py-1 text-gray-800 dark:text-gray-100 focus:outline-none focus:border-indigo-500">
+                <option value="ALL">Semua Perangkat</option>
+            </select>
+        </div>
+
+        <!-- Pinned Message Bar -->
+        <div id="chat-pinned-bar" class="hidden px-3 py-1.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2 text-xs flex-shrink-0 cursor-pointer" onclick="scrollToPinnedMessage()">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-thumbtack text-amber-600 dark:text-amber-400 flex-shrink-0"></i>
+                <div class="min-w-0">
+                    <span id="chat-pinned-sender" class="font-bold text-amber-800 dark:text-amber-300 text-[10px] block"></span>
+                    <span id="chat-pinned-preview" class="text-gray-700 dark:text-gray-300 text-[11px] truncate block"></span>
+                </div>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); unpinCurrentMessage()" class="text-gray-400 hover:text-red-500 p-1 flex-shrink-0" title="Lepas Pin">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
         <!-- Chat Messages Area -->
         <div id="chat-messages" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2 bg-gray-50 dark:bg-gray-950/60">
             <p id="chat-empty-hint" class="text-xs text-gray-400 dark:text-gray-500 italic text-center my-auto">Belum ada pesan. Mulai obrolan 2 arah di sini.</p>
+        </div>
+
+        <!-- Edit Mode Banner -->
+        <div id="chat-edit-banner" class="hidden px-3 py-1.5 bg-amber-50 dark:bg-amber-950/70 border-t border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 border-l-2 border-amber-500 pl-2">
+                <span class="font-bold text-amber-700 dark:text-amber-300 block text-[10px]"><i class="fa-solid fa-pen mr-1"></i>Mengedit Pesan</span>
+                <span id="chat-edit-preview" class="text-gray-600 dark:text-gray-300 truncate block text-[11px]"></span>
+            </div>
+            <button onclick="cancelChatEdit()" class="text-gray-400 hover:text-red-500 flex-shrink-0 p-1"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
         <!-- Reply Preview Banner -->
@@ -432,11 +483,11 @@
             </div>
         </div>
 
-        <!-- Chat Input Box -->
+        <!-- Chat Input Box (Enter = Newline, Send only via button click) -->
         <div class="p-2 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 flex items-end gap-1.5 flex-shrink-0">
-            <textarea id="chat-input" rows="1" placeholder="Ketik pesan... (Enter kirim, Shift+Enter baris baru)" class="flex-1 resize-none max-h-24 text-xs sm:text-sm px-2.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 focus:outline-none focus:border-indigo-500"></textarea>
-            <button type="button" onclick="sendChatMessage()" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center flex-shrink-0 transition shadow">
-                <i class="fa-solid fa-paper-plane text-xs"></i>
+            <textarea id="chat-input" rows="1" placeholder="Ketik pesan... (Enter = baris baru)" class="flex-1 resize-none max-h-24 text-xs sm:text-sm px-2.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 focus:outline-none focus:border-indigo-500"></textarea>
+            <button type="button" id="chat-send-btn" onclick="sendChatMessage()" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center flex-shrink-0 transition shadow" title="Kirim Pesan">
+                <i id="chat-send-icon" class="fa-solid fa-paper-plane text-xs"></i>
             </button>
         </div>
     </div>
@@ -526,8 +577,11 @@
 
 
     <script>
-        // --- 0. THEME MANAGEMENT ---
+        // --- 0. THEME & SOUND MANAGEMENT ---
         let isDarkMode = false;
+        const STORAGE_SOUND = 'kirimcepat_sound_enabled';
+        let isSoundEnabled = localStorage.getItem(STORAGE_SOUND) !== 'false';
+
         function toggleTheme() {
             const html = document.documentElement;
             const icon = document.getElementById('theme-icon');
@@ -543,6 +597,30 @@
             }
         }
 
+        function updateSoundButtonUI() {
+            const btn = document.getElementById('sound-fab');
+            const icon = document.getElementById('sound-icon');
+            if (!btn || !icon) return;
+            if (isSoundEnabled) {
+                icon.className = 'fa-solid fa-volume-high text-xl';
+                btn.classList.remove('from-gray-500', 'to-gray-600', 'hover:from-gray-600', 'hover:to-gray-700');
+                btn.classList.add('from-indigo-600', 'to-pink-500', 'hover:from-indigo-700', 'hover:to-pink-600');
+                btn.title = currentLang === 'id' ? 'Suara Aktif (Klik untuk Matikan)' : 'Sound On (Click to Mute)';
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-xl';
+                btn.classList.remove('from-indigo-600', 'to-pink-500', 'hover:from-indigo-700', 'hover:to-pink-600');
+                btn.classList.add('from-gray-500', 'to-gray-600', 'hover:from-gray-600', 'hover:to-gray-700');
+                btn.title = currentLang === 'id' ? 'Suara Mati (Klik untuk Aktifkan)' : 'Sound Off (Click to Unmute)';
+            }
+        }
+
+        function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            localStorage.setItem(STORAGE_SOUND, String(isSoundEnabled));
+            updateSoundButtonUI();
+            if (isSoundEnabled) playSuccessSound();
+        }
+
         // --- PWA INSTALL PROMPT ---
         let deferredPrompt;
         window.addEventListener('beforeinstallprompt', (e) => {
@@ -556,9 +634,6 @@
             if (deferredPrompt) {
                 deferredPrompt.prompt();
                 deferredPrompt.userChoice.then((choiceResult) => {
-                    if (choiceResult.outcome === 'accepted') {
-                        console.log('User accepted the install prompt');
-                    }
                     deferredPrompt = null;
                     document.getElementById('btn-install').classList.add('hidden');
                 });
@@ -583,9 +658,9 @@
                 zoomHint: "Klik Zoom",
                 btnGenerate: "Ganti ID/QR",
                 btnInstall: "Pasang Aplikasi",
-                statusInit: "Menyiapkan...",
+                statusInit: "Menghubungkan...",
                 statusReady: "Siap Menerima",
-                statusConnected: "Scan untuk konek (Multi-Peer Aktif)",
+                statusConnected: "Terhubung (Multi-Peer Aktif)",
                 connectLabel: "Hubungkan ke ID Tujuan",
                 btnConnect: "Konek",
                 connectedPeersTitle: "Perangkat Terhubung",
@@ -595,12 +670,12 @@
                 nearbyDevices: "Perangkat Tersedia",
                 rescan: "Re-Scan",
                 wifiActive: "WiFi Lokal Aktif",
-                noDevices: "Mencari perangkat di jaringan...",
+                noDevices: "Mencari perangkat di jaringan WiFi yang sama...",
                 selectFile: "Pilih Satu/Banyak File",
                 btnSend: "Kirim File",
                 sending: "Mengirim paralel...",
                 receiving: "Menerima...",
-                footerInfo: "Hubungkan ke banyak perangkat sekaligus. P2P Multi-Peer Transfer.",
+                footerInfo: "Hubungkan ke banyak perangkat sekaligus. P2P Multi-Peer Transfer (WiFi Lokal Prioritas).",
                 scanTitle: "Arahkan ke QR Code",
                 scanCodeText: "Scan Kode",
                 alertSuccessTitle: "Berhasil!",
@@ -632,7 +707,7 @@
                 inputPlaceholder: "Contoh : AB-13",
                 donateModalTitle: "Traktir Kopi Pengembang",
                 donateModalDesc: "Dukung pengembangan aplikasi KirimCepat agar terus gratis & bebas iklan!",
-                donateBonus: "庁 Donasi minimal Rp 50.000 Gratis Source Code",
+                donateBonus: "Donasi minimal Rp 50.000 Gratis Source Code",
                 ewalletTitle: "Nomor Donasi / Transfer:",
                 btnPause: "Pause",
                 btnResume: "Lanjut",
@@ -646,9 +721,9 @@
                 zoomHint: "Click Zoom",
                 btnGenerate: "New ID/QR",
                 btnInstall: "Install App",
-                statusInit: "Initializing...",
+                statusInit: "Connecting...",
                 statusReady: "Ready to Connect",
-                statusConnected: "Scan to connect (Multi-Peer Active)",
+                statusConnected: "Connected (Multi-Peer Active)",
                 connectLabel: "Connect to Target ID",
                 btnConnect: "Connect",
                 connectedPeersTitle: "Connected Devices",
@@ -658,12 +733,12 @@
                 nearbyDevices: "Available Devices",
                 rescan: "Re-Scan",
                 wifiActive: "Local WiFi Active",
-                noDevices: "Scanning network for devices...",
+                noDevices: "Scanning same WiFi network for devices...",
                 selectFile: "Select File(s)",
                 btnSend: "Send File",
                 sending: "Sending parallel...",
                 receiving: "Receiving...",
-                footerInfo: "Connect to multiple devices simultaneously. P2P Multi-Peer Transfer.",
+                footerInfo: "Connect to multiple devices simultaneously. P2P Multi-Peer Transfer (Local WiFi Priority).",
                 scanTitle: "Point at QR Code",
                 scanCodeText: "Scan Code",
                 alertSuccessTitle: "Success!",
@@ -695,7 +770,7 @@
                 inputPlaceholder: "Sample : XY-54",
                 donateModalTitle: "Buy Developer a Coffee",
                 donateModalDesc: "Support KirimCepat development to keep it free & ad-free!",
-                donateBonus: "庁 Minimum donation of Rp 50,000 gets Free Source Code",
+                donateBonus: "Minimum donation of Rp 50,000 gets Free Source Code",
                 ewalletTitle: "Donation Number / Transfer:",
                 btnPause: "Pause",
                 btnResume: "Resume",
@@ -715,7 +790,6 @@
             const t = dictionary[lang];
             
             document.getElementById('lang-text').innerText = lang === 'id' ? 'EN' : 'ID';
-            
             document.getElementById('txt-donate-btn').innerText = t.donateBtn;
             document.getElementById('txt-subtitle').innerText = t.subtitle;
             document.getElementById('txt-my-id-label').innerText = t.myIdLabel;
@@ -730,7 +804,9 @@
             document.getElementById('txt-peer-inv').innerText = t.peerInv;
             document.getElementById('txt-nearby-devices').innerText = t.nearbyDevices;
             document.getElementById('txt-rescan').innerText = t.rescan;
-            document.getElementById('wifi-ssid-badge').innerText = t.wifiActive;
+            if (!lanRoomConnected) {
+                document.getElementById('wifi-ssid-badge').innerText = t.wifiActive;
+            }
             
             const noDevices = document.getElementById('txt-no-devices');
             if(noDevices) noDevices.innerText = t.noDevices;
@@ -743,36 +819,31 @@
             
             document.getElementById('txt-scan-title').innerText = t.scanTitle;
             document.getElementById('txt-footer-info').innerHTML = `<i class="fa-solid fa-circle-info mr-1"></i> ${t.footerInfo}`;
-            
             document.getElementById('txt-recv-title').innerText = t.recvTitle;
             document.getElementById('txt-open-folder').innerText = t.openFolder;
             document.getElementById('txt-recv-clear').innerText = t.recvClear;
-
             document.getElementById('txt-history-title').innerText = t.histTitle;
             document.getElementById('txt-history-clear').innerText = t.histClear;
             document.getElementById('txt-hist-sel-all').innerText = t.histSelAll;
             document.getElementById('txt-hist-desel').innerText = t.histDesel;
             document.getElementById('txt-hist-inv').innerText = t.histInv;
             document.getElementById('txt-hist-del-sel').innerHTML = `<i class="fa-solid fa-xmark mr-1"></i>${t.histDelSel}`;
-
             document.getElementById('txt-stage-title').innerText = t.stageTitle;
             document.getElementById('txt-stage-sel-all').innerText = t.stageSelAll;
             document.getElementById('txt-stage-desel').innerText = t.stageDesel;
             document.getElementById('txt-stage-inv').innerText = t.stageInv;
             document.getElementById('txt-stage-del-sel').innerHTML = `<i class="fa-solid fa-xmark mr-1"></i>${t.stageDelSel}`;
             document.getElementById('txt-stage-clear').innerHTML = `<i class="fa-solid fa-trash mr-1"></i>${t.stageClear}`;
-
             document.getElementById('txt-zoom-title').innerText = t.zoomTitle;
             document.getElementById('txt-zoom-desc').innerText = t.zoomDesc;
-
             document.getElementById('txt-donate-modal-title').innerText = t.donateModalTitle;
             document.getElementById('txt-donate-modal-desc').innerText = t.donateModalDesc;
             document.getElementById('txt-donate-bonus').innerText = t.donateBonus;
             document.getElementById('txt-ewallet-title').innerText = t.ewalletTitle;
-
             document.getElementById('txt-btn-pause').innerText = isTransferPaused ? t.btnResume : t.btnPause;
             document.getElementById('txt-btn-stop').innerText = t.btnStop;
 
+            updateSoundButtonUI();
             updateStatusUI();
             renderReceivedFiles();
             renderNearbyDevices();
@@ -825,18 +896,21 @@
                     icon: 'success',
                     title: message,
                     showConfirmButton: false,
-                    timer: 3000
+                    timer: 2500
                 });
             });
         }
 
-        // --- 2. MULTI-PEER WEBRTC & PEERJS SETUP ---
+        // --- 2. DEVICE NAME DETECTION, WAKE LOCK, KEEP-ALIVE & MULTI-PEER WEBRTC ---
         let peer = null;
-        let activeConnections = new Map(); 
+        let activeConnections = new Map();
+        let peerDeviceInfo = new Map(); // peerId -> { name, icon, color, route }
         let myId = "";
-        let isMockMode = false;
-        
-        const CHUNK_SIZE = 64 * 1024;
+        let wakeLock = null;
+        let lastActivityTime = Date.now();
+        let reconnectTimer = null;
+
+        const CHUNK_SIZE = 128 * 1024; // 128 KB optimal untuk LAN/WiFi lokal
         let incomingFileInfo = null;
         let incomingFileData = [];
         let receivedBytes = 0;
@@ -854,20 +928,103 @@
         let totalTransferBytes = 0;
         let totalTransferredBytes = 0;
         
+        // Detect Device Type, Icon & Model Name
         const userAgent = navigator.userAgent;
         let deviceType = "Desktop";
         let deviceIcon = "fa-laptop";
         let deviceColor = "text-indigo-500 dark:text-indigo-400";
-        
+        let myDeviceName = "Perangkat";
+
         if (/iPad|Macintosh/i.test(userAgent) && 'ontouchend' in document) {
-            deviceType = "iPad/Tablet"; deviceIcon = "fa-tablet-screen-button"; deviceColor = "text-purple-500 dark:text-purple-400";
+            deviceType = "iPad"; deviceIcon = "fa-tablet-screen-button"; deviceColor = "text-purple-500 dark:text-purple-400";
+            myDeviceName = "iPad";
         } else if (/Android.*Tablet/i.test(userAgent)) {
             deviceType = "Tablet"; deviceIcon = "fa-tablet-screen-button"; deviceColor = "text-purple-500 dark:text-purple-400";
-        } else if (/Mobile|Android|iP(hone|od)/i.test(userAgent)) {
-            deviceType = "Mobile"; deviceIcon = "fa-mobile-screen-button"; deviceColor = "text-emerald-500 dark:text-emerald-400";
+            myDeviceName = "Android Tablet";
+        } else if (/iPhone/i.test(userAgent)) {
+            deviceType = "iPhone"; deviceIcon = "fa-mobile-screen-button"; deviceColor = "text-emerald-500 dark:text-emerald-400";
+            myDeviceName = "iPhone";
+        } else if (/Android/i.test(userAgent)) {
+            deviceType = "Android"; deviceIcon = "fa-mobile-screen-button"; deviceColor = "text-emerald-500 dark:text-emerald-400";
+            const match = userAgent.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+            if (match && match[1] && match[1].trim() !== 'K' && match[1].trim().length > 1) {
+                myDeviceName = match[1].trim();
+            } else {
+                myDeviceName = "HP Android";
+            }
         } else if (/Macintosh/i.test(userAgent)) {
             deviceType = "Mac"; deviceIcon = "fa-desktop"; deviceColor = "text-gray-600 dark:text-gray-300";
+            myDeviceName = "Mac";
+        } else if (/Windows/i.test(userAgent)) {
+            deviceType = "Windows PC"; deviceIcon = "fa-laptop"; deviceColor = "text-indigo-500 dark:text-indigo-400";
+            myDeviceName = "Windows PC";
+        } else if (/Linux/i.test(userAgent)) {
+            deviceType = "Linux PC"; deviceIcon = "fa-laptop"; deviceColor = "text-indigo-500 dark:text-indigo-400";
+            myDeviceName = "Linux PC";
         }
+
+        async function detectHighEntropyDeviceName() {
+            const labelEl = document.getElementById('my-device-name-label');
+            if (labelEl) labelEl.innerText = myDeviceName;
+            try {
+                if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+                    const hints = await navigator.userAgentData.getHighEntropyValues(['model', 'platform']);
+                    if (hints.model && hints.model.trim().length > 1) {
+                        myDeviceName = hints.model.trim();
+                    } else if (hints.platform && myDeviceName === 'Perangkat') {
+                        myDeviceName = hints.platform;
+                    }
+                    if (labelEl) labelEl.innerText = myDeviceName;
+                    broadcastDeviceInfoToAll();
+                    publishLanPresence();
+                }
+            } catch (e) {}
+        }
+
+        function broadcastDeviceInfoToAll() {
+            activeConnections.forEach((conn) => {
+                if (conn && conn.open) {
+                    try {
+                        conn.send({ type: 'device_info', name: myDeviceName, icon: deviceIcon, color: deviceColor });
+                    } catch (e) {}
+                }
+            });
+        }
+
+        function getPeerLabel(peerId) {
+            const info = peerDeviceInfo.get(peerId);
+            if (info && info.name) return `${peerId} (${info.name})`;
+            return peerId;
+        }
+
+        function markActivity() {
+            lastActivityTime = Date.now();
+        }
+        ['click', 'keydown', 'touchstart', 'pointerdown'].forEach(ev => {
+            window.addEventListener(ev, markActivity, { passive: true });
+        });
+
+        // Screen Wake Lock API (Agar layar / koneksi tetap terjaga saat transfer)
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (e) {}
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                requestWakeLock();
+                // Saat HP bangun dari sleep, langsung pulihkan koneksi tanpa ganti ID & tanpa mode simulasi
+                refreshConnectionKeepAlive(true);
+            }
+        });
+
+        window.addEventListener('online', () => {
+            refreshConnectionKeepAlive(true);
+        });
 
         function generateId() {
             const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -902,15 +1059,7 @@
             saved.forEach(pid => {
                 if (pid && pid !== myId && !activeConnections.has(pid)) {
                     try {
-                        if (isMockMode) {
-                            const mockConn = {
-                                peer: pid, open: true, dataChannel: { bufferedAmount: 0 },
-                                send: function(data) { setTimeout(() => handleIncomingData(data, pid), 20); },
-                                close: function() { this.open = false; handlePeerDisconnection(pid, false); }
-                            };
-                            activeConnections.set(pid, mockConn);
-                            onPeerConnected(pid);
-                        } else if (peer && !peer.destroyed) {
+                        if (peer && !peer.destroyed && !peer.disconnected) {
                             const conn = peer.connect(pid, { reliable: true });
                             setupConnection(conn);
                         }
@@ -918,6 +1067,42 @@
                 }
             });
         }
+
+        // Refresh koneksi setiap 1 menit tidak ada aktivitas (kode perangkat tetap dipertahankan)
+        function refreshConnectionKeepAlive(forceNow = false) {
+            if (!myId) return;
+            if (!forceNow && isSending) return; // Jangan ganggu saat transfer aktif
+
+            if (!peer || peer.destroyed) {
+                initPeer(false);
+                return;
+            }
+            if (peer.disconnected) {
+                try {
+                    peer.reconnect();
+                } catch (e) {}
+            }
+            // Kirim heartbeat ping ke semua peer aktif agar DataChannel & NAT tidak sleep
+            activeConnections.forEach((conn, pid) => {
+                if (conn && conn.open) {
+                    try { conn.send({ type: 'ping', ts: Date.now() }); } catch (e) {}
+                } else {
+                    activeConnections.delete(pid);
+                }
+            });
+            // Sambungkan ulang peer tersimpan yang sempat terputus
+            setTimeout(reconnectSavedPeers, 600);
+            // Umumkan ulang keberadaan di WiFi lokal
+            publishLanPresence();
+            lastActivityTime = Date.now();
+        }
+
+        // Cek idle setiap 15 detik; jika >= 60 detik (1 menit) tanpa aktivitas -> refresh koneksi
+        setInterval(() => {
+            if (Date.now() - lastActivityTime >= 60000) {
+                refreshConnectionKeepAlive(false);
+            }
+        }, 15000);
 
         function initPeer(forceNewId = false) {
             const savedId = !forceNewId ? localStorage.getItem(STORAGE_MY_ID) : null;
@@ -928,49 +1113,66 @@
             generateQRCode(myId);
             updateStatusUI('init');
             startDiscoveryBroadcast();
-
-            window.addEventListener('error', function(e) {
-                if (e.message && (e.message.includes('WebSocket') || e.message.includes('SecurityError'))) {
-                    enableMockMode();
-                    e.preventDefault();
-                }
-            });
+            startLanAutoDiscovery();
 
             try {
-                peer = new Peer(myId, { debug: 2 });
-                peer.on('open', (id) => {
-                    if (!isMockMode) {
-                        updateStatusUI('ready');
-                        triggerPendingAutoConnect();
-                        setTimeout(reconnectSavedPeers, 400);
+                // Prioritaskan koneksi lokal WiFi / LAN langsung (tanpa TURN relay internet)
+                peer = new Peer(myId, {
+                    debug: 1,
+                    config: {
+                        iceServers: [
+                            { urls: 'stun:stun.l.google.com:19302' },
+                            { urls: 'stun:stun1.l.google.com:19302' }
+                        ],
+                        iceTransportPolicy: 'all',
+                        bundlePolicy: 'max-bundle',
+                        rtcpMuxPolicy: 'require'
                     }
                 });
+
+                peer.on('open', (id) => {
+                    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+                    updateStatusUI(activeConnections.size > 0 ? 'connected' : 'ready');
+                    triggerPendingAutoConnect();
+                    setTimeout(reconnectSavedPeers, 400);
+                    publishLanPresence();
+                });
+
                 peer.on('connection', (connection) => {
                     setupConnection(connection);
                 });
+
+                peer.on('disconnected', () => {
+                    // Tetap pertahankan ID yang sama, otomatis reconnect tanpa masuk mode simulasi
+                    updateStatusUI('connecting');
+                    if (reconnectTimer) clearTimeout(reconnectTimer);
+                    reconnectTimer = setTimeout(() => {
+                        if (peer && !peer.destroyed && peer.disconnected) {
+                            try { peer.reconnect(); } catch (e) {}
+                        }
+                    }, 2000);
+                });
+
                 peer.on('error', (err) => {
-                    if (err.type === 'network' || err.type === 'server-error' || (err.message && err.message.includes('WebSocket'))) {
-                        enableMockMode();
+                    if (err.type === 'peer-unavailable') {
+                        Swal.fire({ icon: 'error', title: dictionary[currentLang].alertErrorTitle, text: 'ID tidak ditemukan atau perangkat tujuan sedang offline.', confirmButtonColor: '#4f46e5' });
+                    } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') {
+                        // Jaringan sempat terputus (misal layar sleep) -> coba reconnect diam-diam tanpa ganti ID
+                        updateStatusUI('connecting');
+                        if (reconnectTimer) clearTimeout(reconnectTimer);
+                        reconnectTimer = setTimeout(() => {
+                            if (peer && !peer.destroyed && peer.disconnected) {
+                                try { peer.reconnect(); } catch (e) {}
+                            }
+                        }, 3000);
                         return;
                     }
-                    if(err.type === 'peer-unavailable'){
-                         Swal.fire({ icon: 'error', title: dictionary[currentLang].alertErrorTitle, text: 'ID tidak ditemukan.', confirmButtonColor: '#4f46e5' });
-                    }
-                    if (!isMockMode) updateStatusUI('ready');
+                    updateStatusUI(activeConnections.size > 0 ? 'connected' : 'ready');
                 });
             } catch (error) {
-                enableMockMode();
+                console.error('Peer init error:', error);
+                updateStatusUI('ready');
             }
-        }
-
-        function enableMockMode() {
-            if (isMockMode) return;
-            isMockMode = true;
-            Swal.fire({
-                icon: 'info', title: 'Mode Simulasi', text: 'Koneksi diblokir pratinjau. Mode simulasi loopback aktif.', confirmButtonColor: '#4f46e5'
-            });
-            updateStatusUI('ready');
-            triggerPendingAutoConnect();
         }
 
         function regenerateID() {
@@ -980,6 +1182,7 @@
             });
             if (peer) peer.destroy();
             activeConnections.clear();
+            peerDeviceInfo.clear();
             localStorage.removeItem(STORAGE_MY_ID);
             localStorage.removeItem(STORAGE_PEERS);
             
@@ -993,30 +1196,146 @@
             Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'ID Baru Dibuat!', showConfirmButton: false, timer: 1500 });
         }
 
-        // --- 3. AUTO DISCOVERY ---
-        let discoveryChannel;
-        let discoveredDevices = new Map();
+        // --- 3. AUTO DISCOVERY (BroadcastChannel + Same-WiFi LAN Auto-Discovery via MQTT) ---
+        let discoveryChannel = null;
+        let discoveredDevices = new Map(); // id -> { icon, color, name, lastSeen, source }
+        let mqttClient = null;
+        let lanRoomTopic = null;
+        let lanRoomConnected = false;
+        let lanPresenceInterval = null;
+
+        function hashString(str) {
+            let hash = 5381;
+            for (let i = 0; i < str.length; i++) {
+                hash = ((hash << 5) + hash) + str.charCodeAt(i);
+            }
+            return (hash >>> 0).toString(16);
+        }
 
         function startDiscoveryBroadcast() {
             if (window.BroadcastChannel) {
-                if(discoveryChannel) discoveryChannel.close();
+                if (discoveryChannel) discoveryChannel.close();
                 discoveryChannel = new BroadcastChannel('kirimcepat-discovery');
                 
                 discoveryChannel.onmessage = (event) => {
                     const data = event.data;
-                    if (data.id === myId) return;
+                    if (!data || data.id === myId) return;
                     if (data.type === 'hello') {
-                        addDeviceToList(data.id, data.icon, data.color);
-                        discoveryChannel.postMessage({ type: 'iamhere', id: myId, icon: deviceIcon, color: deviceColor });
+                        addDeviceToList(data.id, data.icon, data.color, data.name, 'local');
+                        discoveryChannel.postMessage({ type: 'iamhere', id: myId, name: myDeviceName, icon: deviceIcon, color: deviceColor });
                     } else if (data.type === 'iamhere') {
-                        addDeviceToList(data.id, data.icon, data.color);
+                        addDeviceToList(data.id, data.icon, data.color, data.name, 'local');
                     } else if (data.type === 'bye') {
                         removeDeviceFromList(data.id);
                     }
                 };
-                setTimeout(() => { discoveryChannel.postMessage({ type: 'hello', id: myId, icon: deviceIcon, color: deviceColor }); }, 500);
-                window.addEventListener('beforeunload', () => { discoveryChannel.postMessage({ type: 'bye', id: myId }); });
+                setTimeout(() => {
+                    if (discoveryChannel) {
+                        discoveryChannel.postMessage({ type: 'hello', id: myId, name: myDeviceName, icon: deviceIcon, color: deviceColor });
+                    }
+                }, 400);
+                window.addEventListener('beforeunload', () => {
+                    try { if (discoveryChannel) discoveryChannel.postMessage({ type: 'bye', id: myId }); } catch(e) {}
+                    try { if (mqttClient && mqttClient.connected && lanRoomTopic) mqttClient.publish(lanRoomTopic, JSON.stringify({ type: 'bye', id: myId })); } catch(e) {}
+                });
             }
+        }
+
+        async function startLanAutoDiscovery() {
+            if (typeof mqtt === 'undefined') return;
+            if (mqttClient) {
+                publishLanPresence();
+                return;
+            }
+            try {
+                let publicIp = null;
+                try {
+                    const res = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+                    const json = await res.json();
+                    publicIp = json.ip;
+                } catch (e) {
+                    const res2 = await fetch('https://api64.ipify.org?format=json', { cache: 'no-store' });
+                    const json2 = await res2.json();
+                    publicIp = json2.ip;
+                }
+                if (!publicIp) return;
+
+                const roomHash = hashString('kc_lan_' + publicIp);
+                lanRoomTopic = `kirimcepat/lan/v1/${roomHash}`;
+
+                mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                    clean: true,
+                    connectTimeout: 8000,
+                    reconnectPeriod: 4000,
+                    clientId: 'kc_' + Math.random().toString(16).slice(2, 10)
+                });
+
+                mqttClient.on('connect', () => {
+                    lanRoomConnected = true;
+                    const badge = document.getElementById('wifi-ssid-badge');
+                    if (badge) badge.innerText = currentLang === 'id' ? 'WiFi Auto-Deteksi Aktif' : 'WiFi Auto-Discover On';
+                    mqttClient.subscribe(lanRoomTopic, () => {
+                        publishLanPresence('hello');
+                    });
+                });
+
+                mqttClient.on('message', (topic, payload) => {
+                    if (topic !== lanRoomTopic) return;
+                    try {
+                        const data = JSON.parse(payload.toString());
+                        if (!data || !data.id || data.id === myId) return;
+                        if (data.type === 'bye') {
+                            removeDeviceFromList(data.id);
+                        } else if (data.type === 'hello') {
+                            addDeviceToList(data.id, data.icon, data.color, data.name, 'wifi');
+                            publishLanPresence('presence');
+                        } else if (data.type === 'presence') {
+                            addDeviceToList(data.id, data.icon, data.color, data.name, 'wifi');
+                        }
+                    } catch (e) {}
+                });
+
+                if (lanPresenceInterval) clearInterval(lanPresenceInterval);
+                lanPresenceInterval = setInterval(() => {
+                    publishLanPresence('presence');
+                    pruneStaleDevices();
+                }, 6000);
+            } catch (e) {
+                console.warn('LAN Auto-Discovery fallback to BroadcastChannel:', e);
+            }
+        }
+
+        function publishLanPresence(msgType = 'presence') {
+            if (!myId) return;
+            if (discoveryChannel) {
+                try {
+                    discoveryChannel.postMessage({ type: msgType === 'hello' ? 'hello' : 'iamhere', id: myId, name: myDeviceName, icon: deviceIcon, color: deviceColor });
+                } catch (e) {}
+            }
+            if (mqttClient && mqttClient.connected && lanRoomTopic) {
+                try {
+                    mqttClient.publish(lanRoomTopic, JSON.stringify({
+                        type: msgType,
+                        id: myId,
+                        name: myDeviceName,
+                        icon: deviceIcon,
+                        color: deviceColor,
+                        ts: Date.now()
+                    }));
+                } catch (e) {}
+            }
+        }
+
+        function pruneStaleDevices() {
+            const now = Date.now();
+            let changed = false;
+            discoveredDevices.forEach((dev, id) => {
+                if (dev.lastSeen && now - dev.lastSeen > 22000) {
+                    discoveredDevices.delete(id);
+                    changed = true;
+                }
+            });
+            if (changed) renderNearbyDevices();
         }
 
         function rescanDevices(manual = false) {
@@ -1031,13 +1350,17 @@
                     if(icon) icon.className = "fa-solid fa-rotate-right text-[9px]"; 
                 }, 1000);
             }
-            if (discoveryChannel) discoveryChannel.postMessage({ type: 'hello', id: myId, icon: deviceIcon, color: deviceColor });
+            publishLanPresence('hello');
         }
 
-        function addDeviceToList(id, icon, color) {
+        function addDeviceToList(id, icon, color, name, source = 'wifi') {
             icon = icon || "fa-mobile-screen-button";
             color = color || "text-indigo-500 dark:text-indigo-400";
-            discoveredDevices.set(id, {icon: icon, color: color});
+            discoveredDevices.set(id, { icon, color, name: name || '', lastSeen: Date.now(), source });
+            if (name) {
+                const existing = peerDeviceInfo.get(id) || {};
+                peerDeviceInfo.set(id, { ...existing, name, icon, color });
+            }
             renderNearbyDevices();
         }
 
@@ -1049,24 +1372,27 @@
         function renderNearbyDevices() {
             const listDiv = document.getElementById('nearby-list');
             listDiv.innerHTML = '';
-            if (discoveredDevices.size === 0) {
-                listDiv.innerHTML = `<p id="txt-no-devices" class="text-xs text-gray-400 dark:text-gray-500 italic text-center py-2">${dictionary[currentLang].noDevices}</p>`;
-                return;
-            }
+            let visibleCount = 0;
             const connectText = currentLang === 'en' ? 'Connect' : 'Konek';
             discoveredDevices.forEach((dev, deviceId) => {
-                if (activeConnections.has(deviceId)) return; // Jangan tampilkan jika sudah terhubung
+                if (activeConnections.has(deviceId)) return;
+                visibleCount++;
+                const devNameHtml = dev.name ? `<span class="text-[10px] font-normal text-gray-400 dark:text-gray-400 truncate max-w-[140px]">(${escapeHtml(dev.name)})</span>` : '';
                 const item = document.createElement('div');
                 item.className = 'flex justify-between items-center bg-white dark:bg-gray-700 p-2 rounded-lg border border-gray-200 dark:border-gray-600 shadow-sm animate-fade-in';
                 item.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid ${dev.icon} ${dev.color}"></i>
-                        <span class="font-bold text-gray-700 dark:text-gray-200 tracking-wider text-sm">${deviceId}</span>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i class="fa-solid ${dev.icon} ${dev.color} flex-shrink-0"></i>
+                        <span class="font-bold text-gray-700 dark:text-gray-200 tracking-wider text-sm flex-shrink-0">${escapeHtml(deviceId)}</span>
+                        ${devNameHtml}
                     </div>
-                    <button onclick="autoConnect('${deviceId}')" class="text-[10px] sm:text-xs bg-indigo-100 dark:bg-indigo-900 hover:bg-indigo-200 dark:hover:bg-indigo-800 text-indigo-700 dark:text-indigo-300 px-2 py-1 rounded transition font-semibold">${connectText}</button>
+                    <button onclick="autoConnect('${deviceId}')" class="text-[10px] sm:text-xs bg-indigo-100 dark:bg-indigo-900 hover:bg-indigo-200 dark:hover:bg-indigo-800 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded transition font-semibold flex-shrink-0">${connectText}</button>
                 `;
                 listDiv.appendChild(item);
             });
+            if (visibleCount === 0) {
+                listDiv.innerHTML = `<p id="txt-no-devices" class="text-xs text-gray-400 dark:text-gray-500 italic text-center py-2">${dictionary[currentLang].noDevices}</p>`;
+            }
         }
 
         function autoConnect(targetId) {
@@ -1082,18 +1408,15 @@
         function parsePeerIdFromUrl(urlString) {
             try {
                 const url = new URL(urlString);
-                // 1. Cek query parameter (?id=AB-13)
                 const idParam = url.searchParams.get('id');
                 if (idParam) {
                     const clean = idParam.trim().toUpperCase();
                     if (/^[A-Z0-9]{2,10}(-[A-Z0-9]{2,10})?$/.test(clean)) return clean;
                 }
-                // 2. Cek hash (#AB-13 atau #id=AB-13)
                 if (url.hash && url.hash.length > 1) {
                     const hashClean = url.hash.replace(/^#(?:id=)?/i, '').trim().toUpperCase();
                     if (/^[A-Z]{2}-\d{2}$/.test(hashClean)) return hashClean;
                 }
-                // 3. Cek segmen path terakhir jika cocok pola XX-00
                 const parts = url.pathname.split('/').filter(Boolean);
                 if (parts.length > 0) {
                     const lastPart = parts[parts.length - 1].trim().toUpperCase();
@@ -1106,11 +1429,9 @@
         function extractPeerId(rawText) {
             if (!rawText) return "";
             const text = rawText.trim();
-            // Jika berupa URL (http://, https://, file://, dll)
             if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
                 return parsePeerIdFromUrl(text);
             }
-            // Jika QR hanya berisi kode ID mentah (misal: AB-13)
             const exactMatch = text.toUpperCase().match(/^[A-Z]{2}-\d{2}$/);
             if (exactMatch) return exactMatch[0];
             const embeddedMatch = text.toUpperCase().match(/\b[A-Z]{2}-\d{2}\b/);
@@ -1199,7 +1520,7 @@
             }
         }
 
-        // --- 5. MULTI-PEER CONNECTION MANAGEMENT ---
+        // --- 5. MULTI-PEER CONNECTION MANAGEMENT & LOCAL WIFI ROUTE CHECK ---
         function connectToPeer() {
             const targetId = document.getElementById('peer-id-input').value.trim().toUpperCase();
             if (!targetId || targetId === myId) return;
@@ -1207,37 +1528,68 @@
                 Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'Sudah terhubung ke perangkat ini', showConfirmButton: false, timer: 2000 });
                 return;
             }
-
-            updateStatusUI('connecting');
-            if (isMockMode) {
-                setTimeout(() => {
-                    const mockConn = {
-                        peer: targetId, open: true, dataChannel: { bufferedAmount: 0 },
-                        send: function(data) { setTimeout(() => handleIncomingData(data), 20); },
-                        close: function() { this.open = false; handlePeerDisconnection(targetId); }
-                    };
-                    activeConnections.set(targetId, mockConn);
-                    onPeerConnected(targetId);
-                }, 800);
+            if (!peer || peer.destroyed) {
+                initPeer(false);
                 return;
             }
-            
+            if (peer.disconnected) {
+                try { peer.reconnect(); } catch (e) {}
+            }
+
+            updateStatusUI('connecting');
             const connection = peer.connect(targetId, { reliable: true });
             setupConnection(connection);
         }
 
+        function inspectConnectionRoute(conn, peerId) {
+            setTimeout(async () => {
+                try {
+                    if (!conn || !conn.peerConnection || !conn.peerConnection.getStats) return;
+                    const stats = await conn.peerConnection.getStats();
+                    let activePair = null;
+                    const candidates = new Map();
+                    stats.forEach(report => {
+                        if (report.type === 'local-candidate' || report.type === 'remote-candidate') {
+                            candidates.set(report.id, report);
+                        }
+                        if (report.type === 'candidate-pair' && (report.selected || report.state === 'succeeded')) {
+                            activePair = report;
+                        }
+                    });
+                    if (activePair) {
+                        const local = candidates.get(activePair.localCandidateId);
+                        const remote = candidates.get(activePair.remoteCandidateId);
+                        const isLocalWifi = (local && local.candidateType === 'host') && (!remote || remote.candidateType === 'host' || remote.candidateType === 'prflx');
+                        const prev = peerDeviceInfo.get(peerId) || {};
+                        peerDeviceInfo.set(peerId, { ...prev, route: isLocalWifi ? 'LAN' : 'P2P' });
+                        renderConnectedPeers();
+                    }
+                } catch (e) {}
+            }, 1200);
+        }
+
         function setupConnection(connection) {
+            if (!connection) return;
             connection.on('open', () => {
                 activeConnections.set(connection.peer, connection);
+                // Kirim info nama perangkat segera setelah terhubung
+                try {
+                    connection.send({ type: 'device_info', name: myDeviceName, icon: deviceIcon, color: deviceColor });
+                } catch (e) {}
                 onPeerConnected(connection.peer);
+                inspectConnectionRoute(connection, connection.peer);
             });
-            connection.on('data', (data) => handleIncomingData(data, connection.peer));
+            connection.on('data', (data) => {
+                markActivity();
+                handleIncomingData(data, connection.peer);
+            });
             connection.on('close', () => handlePeerDisconnection(connection.peer, false));
-            connection.on('error', (err) => handlePeerDisconnection(connection.peer, false));
+            connection.on('error', () => handlePeerDisconnection(connection.peer, false));
         }
 
         function onPeerConnected(peerId) {
             savePeerToStorage(peerId);
+            requestWakeLock();
             updateStatusUI('connected');
             document.getElementById('peer-id-input').value = "";
             document.getElementById('transfer-section').classList.remove('hidden');
@@ -1245,7 +1597,7 @@
             renderConnectedPeers();
             renderNearbyDevices();
             updateChatPeerStatus();
-            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Terhubung ke ${peerId}`, showConfirmButton: false, timer: 2000 });
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Terhubung ke ${getPeerLabel(peerId)}`, showConfirmButton: false, timer: 2000 });
         }
 
         function disconnectPeer(peerId) {
@@ -1261,6 +1613,7 @@
         function handlePeerDisconnection(peerId, isManual = false) {
             if (isManual) removePeerFromStorage(peerId);
             activeConnections.delete(peerId);
+            if (selectedChatTarget === peerId) selectedChatTarget = 'ALL';
             if (activeConnections.size === 0) {
                 updateStatusUI('ready');
                 document.getElementById('transfer-section').classList.add('hidden');
@@ -1289,18 +1642,29 @@
             updateRightPanelVisibility();
 
             activeConnections.forEach((conn, peerId) => {
+                const info = peerDeviceInfo.get(peerId) || {};
+                const devIcon = info.icon || 'fa-laptop';
+                const devNameHtml = info.name
+                    ? `<span class="text-[10px] font-normal text-gray-500 dark:text-gray-400 truncate max-w-[130px]">${escapeHtml(info.name)}</span>`
+                    : '';
+                const routeBadge = info.route === 'LAN'
+                    ? `<span class="text-[9px] bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded font-semibold flex-shrink-0" title="Transfer via WiFi Lokal (Hemat Kuota)">WiFi Lokal</span>`
+                    : '';
+
                 const item = document.createElement('div');
-                item.className = 'flex justify-between items-center bg-white dark:bg-gray-800 p-2 rounded-lg border border-green-200 dark:border-green-800 shadow-sm animate-fade-in';
+                item.className = 'flex justify-between items-center bg-white dark:bg-gray-800 p-2 rounded-lg border border-green-200 dark:border-green-800 shadow-sm animate-fade-in gap-2';
                 item.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden w-full cursor-pointer" onclick="togglePeerCheckbox('${peerId}')">
-                        <input type="checkbox" id="peercb_${peerId}" class="peer-cb w-4 h-4 text-green-600 rounded bg-gray-100 border-gray-300 dark:bg-gray-700 dark:border-gray-600" value="${peerId}" checked onchange="updateSendButtonUI()">
-                        <div class="flex items-center gap-1.5 truncate">
-                            <i class="fa-solid fa-laptop text-green-600"></i>
-                            <span class="font-bold text-gray-700 dark:text-gray-200 tracking-wider text-xs sm:text-sm">${peerId}</span>
+                        <input type="checkbox" id="peercb_${peerId}" class="peer-cb w-4 h-4 text-green-600 rounded bg-gray-100 border-gray-300 dark:bg-gray-700 dark:border-gray-600 flex-shrink-0" value="${peerId}" checked onchange="updateSendButtonUI()" onclick="event.stopPropagation()">
+                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <i class="fa-solid ${devIcon} text-green-600 flex-shrink-0"></i>
+                            <span class="font-bold text-gray-700 dark:text-gray-200 tracking-wider text-xs sm:text-sm flex-shrink-0">${escapeHtml(peerId)}</span>
+                            ${devNameHtml}
+                            ${routeBadge}
                         </div>
                     </div>
                     <button onclick="disconnectPeer('${peerId}')" class="text-[10px] bg-red-100 dark:bg-red-900/50 hover:bg-red-200 text-red-600 dark:text-red-400 px-2 py-1 rounded transition font-semibold flex items-center gap-1 flex-shrink-0">
-                        <i class="fa-solid fa-power-off"></i> <span id="txt-btn-disconnect">Putus</span>
+                        <i class="fa-solid fa-power-off"></i> <span>Putus</span>
                     </button>
                 `;
                 listDiv.appendChild(item);
@@ -1430,9 +1794,9 @@
                 div.className = 'flex items-center justify-between bg-white dark:bg-gray-800 p-2 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm animate-fade-in';
                 div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden w-full cursor-pointer" onclick="toggleStageCheckbox('${item.id}')">
-                        <input type="checkbox" id="cb_${item.id}" class="stage-cb w-4 h-4 text-indigo-600 rounded bg-gray-100 border-gray-300 dark:bg-gray-700 dark:border-gray-600" value="${item.id}" onchange="updateSendButtonUI()">
+                        <input type="checkbox" id="cb_${item.id}" class="stage-cb w-4 h-4 text-indigo-600 rounded bg-gray-100 border-gray-300 dark:bg-gray-700 dark:border-gray-600" value="${item.id}" onchange="updateSendButtonUI()" onclick="event.stopPropagation()">
                         <div class="flex flex-col truncate">
-                            <span class="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 truncate" title="${item.file.name}">${item.file.name}</span>
+                            <span class="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 truncate" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</span>
                             <span class="text-[10px] text-gray-500">${formatBytes(item.file.size)}</span>
                         </div>
                     </div>
@@ -1507,12 +1871,12 @@
             const text = document.getElementById('txt-btn-pause');
             
             if (isTransferPaused) {
-                icon.className = "fa-solid fa-play text-lg";
+                icon.className = "fa-solid fa-play text-xs sm:text-sm";
                 text.innerText = dictionary[currentLang].btnResume;
                 btnPause.classList.replace('bg-amber-500', 'bg-emerald-500');
                 btnPause.classList.replace('hover:bg-amber-600', 'hover:bg-emerald-600');
             } else {
-                icon.className = "fa-solid fa-pause text-lg";
+                icon.className = "fa-solid fa-pause text-xs sm:text-sm";
                 text.innerText = dictionary[currentLang].btnPause;
                 btnPause.classList.replace('bg-emerald-500', 'bg-amber-500');
                 btnPause.classList.replace('hover:bg-emerald-600', 'hover:bg-amber-600');
@@ -1532,7 +1896,7 @@
             }).then((result) => {
                 if (result.isConfirmed) {
                     isTransferStopped = true;
-                    isTransferPaused = false; // Memastikan loop yang ter-pause bisa break
+                    isTransferPaused = false;
                 }
             });
         }
@@ -1542,7 +1906,7 @@
             isTransferStopped = false;
             
             const btnPause = document.getElementById('btn-pause');
-            btnPause.querySelector('i').className = "fa-solid fa-pause text-lg";
+            btnPause.querySelector('i').className = "fa-solid fa-pause text-xs sm:text-sm";
             document.getElementById('txt-btn-pause').innerText = dictionary[currentLang].btnPause;
             if(btnPause.classList.contains('bg-emerald-500')) {
                 btnPause.classList.replace('bg-emerald-500', 'bg-amber-500');
@@ -1578,6 +1942,7 @@
             totalTransferredBytes = 0;
             bytesSentInInterval = 0;
             resetTransferControls();
+            requestWakeLock();
             
             stagedFiles = stagedFiles.filter(i => !checkedFileIds.includes(i.id));
             renderStaging();
@@ -1635,6 +2000,7 @@
             } finally {
                 isSending = false;
                 clearInterval(transferSpeedInterval);
+                transferSpeedInterval = null;
                 document.getElementById('progress-speed').innerText = '0 B/s';
                 resetTransferControls();
                 
@@ -1660,11 +2026,9 @@
                     conn.send({ type: 'cancel' });
                     return; 
                 }
-                
                 while (isTransferPaused && !isTransferStopped) {
                     await new Promise(resolve => setTimeout(resolve, 200));
                 }
-                
                 if (isTransferStopped) {
                     conn.send({ type: 'cancel' });
                     return; 
@@ -1675,19 +2039,45 @@
                 conn.send({ type: 'chunk', data: arrayBuffer, index: i });
                 
                 offset += CHUNK_SIZE;
+                markActivity();
                 
                 bytesSentInInterval += arrayBuffer.byteLength;
                 totalTransferredBytes += arrayBuffer.byteLength;
                 updateProgress((totalTransferredBytes / totalTransferBytes) * 100);
 
-                while (conn.dataChannel && conn.dataChannel.bufferedAmount > 2 * 1024 * 1024) {
-                    await new Promise(resolve => setTimeout(resolve, 50));
+                while (conn.dataChannel && conn.dataChannel.bufferedAmount > 4 * 1024 * 1024) {
+                    await new Promise(resolve => setTimeout(resolve, 30));
                 }
             }
             conn.send({ type: 'eof' });
         }
 
         function handleIncomingData(message, senderPeerId = '') {
+            if (!message || !message.type) return;
+
+            if (message.type === 'ping') {
+                const conn = activeConnections.get(senderPeerId);
+                if (conn && conn.open) {
+                    try { conn.send({ type: 'pong', ts: message.ts }); } catch (e) {}
+                }
+                return;
+            }
+            if (message.type === 'pong') return;
+
+            if (message.type === 'device_info') {
+                if (senderPeerId) {
+                    const prev = peerDeviceInfo.get(senderPeerId) || {};
+                    peerDeviceInfo.set(senderPeerId, {
+                        ...prev,
+                        name: message.name || prev.name || '',
+                        icon: message.icon || prev.icon || 'fa-laptop',
+                        color: message.color || prev.color || ''
+                    });
+                    renderConnectedPeers();
+                    updateChatPeerStatus();
+                }
+                return;
+            }
             if (message.type === 'manual_disconnect') {
                 if (senderPeerId) removePeerFromStorage(senderPeerId);
                 return;
@@ -1696,11 +2086,22 @@
                 receiveChatMessage(message, senderPeerId);
                 return;
             }
+            if (message.type === 'chat_edit') {
+                applyRemoteChatEdit(message.msgId, message.newText);
+                return;
+            }
+            if (message.type === 'chat_delete') {
+                applyRemoteChatDelete(message.msgId);
+                return;
+            }
+            if (message.type === 'chat_pin') {
+                applyRemoteChatPin(message.msgId, message.pinned);
+                return;
+            }
             if (message.type === 'metadata') {
                 incomingFileInfo = message;
                 incomingFileData = new Array(message.totalChunks);
                 receivedBytes = 0;
-                
                 bytesSentInInterval = 0;
                 
                 const progSection = document.getElementById('progress-section');
@@ -1720,12 +2121,14 @@
                 }
 
             } else if (message.type === 'chunk') {
+                if (!incomingFileInfo) return;
                 incomingFileData[message.index] = message.data;
                 receivedBytes += message.data.byteLength;
                 bytesSentInInterval += message.data.byteLength;
                 updateProgress((receivedBytes / incomingFileInfo.size) * 100);
 
             } else if (message.type === 'eof') {
+                if (!incomingFileInfo) return;
                 const blob = new Blob(incomingFileData, { type: incomingFileInfo.mime });
                 const downloadUrl = URL.createObjectURL(blob);
                 
@@ -1807,12 +2210,12 @@
                     <div class="flex items-center gap-2 overflow-hidden w-full pr-2">
                         <i class="fa-solid fa-file-arrow-down text-emerald-500 text-lg flex-shrink-0"></i>
                         <div class="flex flex-col truncate w-full">
-                            <span class="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 truncate" title="${item.name}">${item.name}</span>
+                            <span class="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 truncate" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
                             <span class="text-[10px] text-gray-500">${formatBytes(item.size)}</span>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 flex-shrink-0">
-                        <a href="${item.url}" download="${item.name}" class="p-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold rounded-lg transition shadow-sm flex items-center justify-center" title="Download / Unduh">
+                        <a href="${item.url}" download="${escapeHtml(item.name)}" class="p-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold rounded-lg transition shadow-sm flex items-center justify-center" title="Download / Unduh">
                             <i class="fa-solid fa-download text-sm"></i>
                         </a>
                         <button onclick="deleteReceivedFile('${item.id}')" class="text-red-400 hover:text-red-600 p-1.5 transition" title="Hapus">
@@ -1869,9 +2272,9 @@
                 div.className = 'flex items-center justify-between bg-white dark:bg-gray-800 p-2 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm animate-fade-in';
                 div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden w-full cursor-pointer" onclick="toggleHistCheckbox('${item.id}')">
-                        <input type="checkbox" id="hc_${item.id}" class="hist-cb w-4 h-4 text-indigo-600 rounded bg-gray-100 border-gray-300 dark:bg-gray-700 dark:border-gray-600" value="${item.id}">
+                        <input type="checkbox" id="hc_${item.id}" class="hist-cb w-4 h-4 text-indigo-600 rounded bg-gray-100 border-gray-300 dark:bg-gray-700 dark:border-gray-600" value="${item.id}" onclick="event.stopPropagation()">
                         <div class="flex flex-col truncate">
-                            <span class="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 truncate" title="${item.name}">${item.name}</span>
+                            <span class="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 truncate" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
                             <span class="text-[10px] text-gray-500">${formatBytes(item.size)}</span>
                         </div>
                     </div>
@@ -1917,6 +2320,7 @@
 
         // --- 11. AUDIO ---
         function playSuccessSound() {
+            if (!isSoundEnabled) return;
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
                 const osc = ctx.createOscillator();
@@ -1927,52 +2331,29 @@
                 osc.frequency.setValueAtTime(880, ctx.currentTime);
                 osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.1);
                 gain.gain.setValueAtTime(0, ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.05);
-                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+                gain.gain.linearRampToValueAtTime(0.45, ctx.currentTime + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
                 osc.start(ctx.currentTime);
-                osc.stop(ctx.currentTime + 0.5);
+                osc.stop(ctx.currentTime + 0.45);
             } catch (e) {}
         }
 
         // --- 12. DRAG AND DROP HANDLER ---
         function setupDragAndDrop() {
             const dropZone = document.getElementById('drop-zone');
-
-            // Mencegah behavior default browser saat file diseret
             ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
                 dropZone.addEventListener(eventName, preventDefaults, false);
                 document.body.addEventListener(eventName, preventDefaults, false);
             });
-
-            function preventDefaults(e) {
-                e.preventDefault();
-                e.stopPropagation();
-            }
-
-            // Efek visual saat file diseret ke area drop
+            function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
             ['dragenter', 'dragover'].forEach(eventName => {
-                dropZone.addEventListener(eventName, highlight, false);
+                dropZone.addEventListener(eventName, () => dropZone.classList.add('border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-900/30'), false);
             });
-
             ['dragleave', 'drop'].forEach(eventName => {
-                dropZone.addEventListener(eventName, unhighlight, false);
+                dropZone.addEventListener(eventName, () => dropZone.classList.remove('border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-900/30'), false);
             });
-
-            function highlight(e) {
-                dropZone.classList.add('border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-900/30');
-            }
-
-            function unhighlight(e) {
-                dropZone.classList.remove('border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-900/30');
-            }
-
-            // Menangani file yang dilepas (drop)
-            dropZone.addEventListener('drop', handleDrop, false);
-
-            function handleDrop(e) {
-                const dt = e.dataTransfer;
-                const files = Array.from(dt.files);
-
+            dropZone.addEventListener('drop', (e) => {
+                const files = Array.from(e.dataTransfer.files);
                 if (files.length > 0) {
                     files.forEach(f => {
                         stagedFiles.push({ id: 'stage_' + Date.now() + '_' + Math.floor(Math.random() * 1000), file: f });
@@ -1980,13 +2361,15 @@
                     renderStaging();
                     stageSelectAll();
                 }
-            }
+            }, false);
         }
 
-
-        // --- 13. TWO-WAY P2P CHAT SYSTEM ---
+        // --- 13. TWO-WAY P2P CHAT SYSTEM (Edit, Delete, Copy, Reply, Pin, Star, Forward, Target Select) ---
         let chatMessages = [];
         let chatReplyTarget = null;
+        let chatEditTargetId = null;
+        let selectedChatTarget = 'ALL';
+        let showStarredOnly = false;
         let chatUnreadCount = 0;
         let mediaRecorder = null;
         let audioChunks = [];
@@ -2007,11 +2390,9 @@
 
         function saveChatHistory() {
             try {
-                // Simpan maksimal 100 pesan terakhir agar tidak melebihi kuota localStorage
                 const toSave = chatMessages.slice(-100);
                 localStorage.setItem(STORAGE_CHAT, JSON.stringify(toSave));
             } catch (e) {
-                // Jika kuota penuh karena lampiran besar, simpan versi teksnya saja
                 try {
                     const lightweight = chatMessages.slice(-50).map(m => ({ ...m, attachmentData: m.attachmentData && m.attachmentData.length > 200000 ? null : m.attachmentData }));
                     localStorage.setItem(STORAGE_CHAT, JSON.stringify(lightweight));
@@ -2026,8 +2407,39 @@
             if (peers.length === 0) {
                 el.innerText = currentLang === 'id' ? 'Belum ada perangkat terhubung' : 'No devices connected';
             } else {
-                el.innerText = `${peers.length} terhubung: ${peers.join(', ')}`;
+                el.innerText = `${peers.length} terhubung: ${peers.map(p => getPeerLabel(p)).join(', ')}`;
             }
+            updateChatTargetSelector();
+        }
+
+        function updateChatTargetSelector() {
+            const bar = document.getElementById('chat-target-bar');
+            const select = document.getElementById('chat-target-select');
+            if (!bar || !select) return;
+
+            const peers = Array.from(activeConnections.keys());
+            if (peers.length > 1) {
+                bar.classList.remove('hidden');
+                if (selectedChatTarget !== 'ALL' && !activeConnections.has(selectedChatTarget)) {
+                    selectedChatTarget = 'ALL';
+                }
+                select.innerHTML = `<option value="ALL">Semua Perangkat (${peers.length})</option>`;
+                peers.forEach(pid => {
+                    const opt = document.createElement('option');
+                    opt.value = pid;
+                    opt.textContent = getPeerLabel(pid);
+                    select.appendChild(opt);
+                });
+                select.value = selectedChatTarget;
+            } else {
+                bar.classList.add('hidden');
+                selectedChatTarget = 'ALL';
+            }
+        }
+
+        function onChatTargetChange() {
+            const select = document.getElementById('chat-target-select');
+            if (select) selectedChatTarget = select.value;
         }
 
         function toggleChatPopup(e) {
@@ -2049,11 +2461,12 @@
             if (popup) popup.classList.add('hidden');
         }
 
-        // Klik di luar popup chat akan hide jendela chat
+        // Klik di luar popup chat akan hide jendela chat (kecuali klik di modal Swal)
         document.addEventListener('click', function(e) {
             const popup = document.getElementById('chat-popup');
             const fab = document.getElementById('chat-fab');
             if (!popup || popup.classList.contains('hidden')) return;
+            if (e.target.closest('.swal2-container')) return;
             if (!popup.contains(e.target) && !fab.contains(e.target)) {
                 hideChatPopup();
             }
@@ -2070,11 +2483,42 @@
             }
         }
 
-        function clearChatHistory() {
-            chatMessages = [];
-            localStorage.removeItem(STORAGE_CHAT);
-            cancelChatReply();
+        function toggleStarFilter() {
+            showStarredOnly = !showStarredOnly;
+            const btn = document.getElementById('chat-star-filter-btn');
+            if (btn) {
+                btn.innerHTML = showStarredOnly
+                    ? '<i class="fa-solid fa-star text-amber-300"></i>'
+                    : '<i class="fa-regular fa-star"></i>';
+            }
             renderChatMessages();
+        }
+
+        function clearChatHistory() {
+            if (chatMessages.length === 0) return;
+            Swal.fire({
+                title: currentLang === 'id' ? 'Hapus Semua Chat?' : 'Clear All Chat?',
+                text: currentLang === 'id'
+                    ? 'Peringatan: Semua riwayat chat akan dihapus permanen!'
+                    : 'Warning: All chat history will be permanently deleted!',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: currentLang === 'id' ? 'Ya, Hapus Semua' : 'Yes, Clear All',
+                cancelButtonText: currentLang === 'id' ? 'Batal' : 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    chatMessages = [];
+                    localStorage.removeItem(STORAGE_CHAT);
+                    cancelChatReply();
+                    cancelChatEdit();
+                    showStarredOnly = false;
+                    const btn = document.getElementById('chat-star-filter-btn');
+                    if (btn) btn.innerHTML = '<i class="fa-regular fa-star"></i>';
+                    renderChatMessages();
+                }
+            });
         }
 
         function applyChatFormat(type) {
@@ -2090,6 +2534,7 @@
             input.value = input.value.substring(0, start) + replacement + input.value.substring(end);
             input.focus();
             input.setSelectionRange(start + wrapper.length, start + wrapper.length + selected.length);
+            autoResizeChatInput();
         }
 
         function escapeHtml(str) {
@@ -2103,12 +2548,10 @@
 
         function formatChatText(rawText) {
             let safe = escapeHtml(rawText);
-            // Auto-linkify URL (http/https/www) siap klik tanpa copas
             safe = safe.replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi, (url) => {
                 const href = url.startsWith('http') ? url : 'https://' + url;
                 return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="underline text-blue-200 dark:text-blue-300 hover:opacity-80 break-all" onclick="event.stopPropagation()">${url}</a>`;
             });
-            // Format tebal (**teks**), garis bawah (__teks__), miring (*teks*)
             safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
             safe = safe.replace(/__(.+?)__/g, '<u>$1</u>');
             safe = safe.replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
@@ -2117,6 +2560,7 @@
         }
 
         function setChatReply(msgId) {
+            cancelChatEdit();
             const target = chatMessages.find(m => m.id === msgId);
             if (!target) return;
             chatReplyTarget = {
@@ -2132,7 +2576,167 @@
 
         function cancelChatReply() {
             chatReplyTarget = null;
-            document.getElementById('chat-reply-banner').classList.add('hidden');
+            const b = document.getElementById('chat-reply-banner');
+            if (b) b.classList.add('hidden');
+        }
+
+        // Edit Pesan
+        function startEditChatMessage(msgId) {
+            cancelChatReply();
+            const target = chatMessages.find(m => m.id === msgId && m.isMe);
+            if (!target) return;
+            chatEditTargetId = msgId;
+            const input = document.getElementById('chat-input');
+            input.value = target.text || '';
+            document.getElementById('chat-edit-preview').innerText = target.text || '';
+            document.getElementById('chat-edit-banner').classList.remove('hidden');
+            document.getElementById('chat-send-icon').className = 'fa-solid fa-check text-xs';
+            autoResizeChatInput();
+            input.focus();
+        }
+
+        function cancelChatEdit() {
+            chatEditTargetId = null;
+            const b = document.getElementById('chat-edit-banner');
+            if (b) b.classList.add('hidden');
+            const icon = document.getElementById('chat-send-icon');
+            if (icon) icon.className = 'fa-solid fa-paper-plane text-xs';
+        }
+
+        function applyRemoteChatEdit(msgId, newText) {
+            const msg = chatMessages.find(m => m.id === msgId);
+            if (!msg) return;
+            msg.text = newText;
+            msg.edited = true;
+            saveChatHistory();
+            renderChatMessages();
+        }
+
+        // Delete Pesan
+        function deleteChatMessage(msgId) {
+            const target = chatMessages.find(m => m.id === msgId);
+            if (!target) return;
+            Swal.fire({
+                title: 'Hapus Pesan?',
+                text: target.isMe ? 'Pesan ini akan dihapus dari obrolan.' : 'Hapus pesan ini dari layar Anda?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Hapus',
+                cancelButtonText: 'Batal'
+            }).then((res) => {
+                if (!res.isConfirmed) return;
+                chatMessages = chatMessages.filter(m => m.id !== msgId);
+                if (chatEditTargetId === msgId) cancelChatEdit();
+                saveChatHistory();
+                renderChatMessages();
+                if (target.isMe) {
+                    sendChatControlPayload({ type: 'chat_delete', msgId }, target.targetPeer || 'ALL');
+                }
+            });
+        }
+
+        function applyRemoteChatDelete(msgId) {
+            chatMessages = chatMessages.filter(m => m.id !== msgId);
+            saveChatHistory();
+            renderChatMessages();
+        }
+
+        // Pin Pesan
+        function togglePinChatMessage(msgId) {
+            const target = chatMessages.find(m => m.id === msgId);
+            if (!target) return;
+            const willPin = !target.pinned;
+            chatMessages.forEach(m => { m.pinned = false; });
+            target.pinned = willPin;
+            saveChatHistory();
+            renderChatMessages();
+            sendChatControlPayload({ type: 'chat_pin', msgId, pinned: willPin }, target.targetPeer || 'ALL');
+        }
+
+        function unpinCurrentMessage() {
+            const pinned = chatMessages.find(m => m.pinned);
+            if (pinned) togglePinChatMessage(pinned.id);
+        }
+
+        function applyRemoteChatPin(msgId, pinned) {
+            chatMessages.forEach(m => { m.pinned = false; });
+            if (pinned) {
+                const target = chatMessages.find(m => m.id === msgId);
+                if (target) target.pinned = true;
+            }
+            saveChatHistory();
+            renderChatMessages();
+        }
+
+        function scrollToPinnedMessage() {
+            const pinned = chatMessages.find(m => m.pinned);
+            if (!pinned) return;
+            const el = document.getElementById('chat_msg_' + pinned.id);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.add('chat-highlight');
+                setTimeout(() => el.classList.remove('chat-highlight'), 1500);
+            }
+        }
+
+        // Star Pesan
+        function toggleStarChatMessage(msgId) {
+            const target = chatMessages.find(m => m.id === msgId);
+            if (!target) return;
+            target.starred = !target.starred;
+            saveChatHistory();
+            renderChatMessages();
+        }
+
+        // Forward Pesan ke ID lain
+        async function forwardChatMessage(msgId) {
+            const target = chatMessages.find(m => m.id === msgId);
+            if (!target) return;
+            const peers = Array.from(activeConnections.keys());
+            if (peers.length === 0) {
+                Swal.fire({ toast: true, position: 'top', icon: 'warning', title: 'Belum ada perangkat terhubung untuk diteruskan!', showConfirmButton: false, timer: 2000 });
+                return;
+            }
+            const inputOptions = {};
+            if (peers.length > 1) inputOptions['ALL'] = `Semua Perangkat (${peers.length})`;
+            peers.forEach(pid => { inputOptions[pid] = getPeerLabel(pid); });
+
+            const { value: destPeer } = await Swal.fire({
+                title: 'Teruskan Pesan (Forward)',
+                input: 'select',
+                inputOptions: inputOptions,
+                inputPlaceholder: 'Pilih ID tujuan...',
+                showCancelButton: true,
+                confirmButtonColor: '#4f46e5',
+                confirmButtonText: 'Teruskan',
+                cancelButtonText: 'Batal'
+            });
+
+            if (!destPeer) return;
+            const fwdObj = {
+                id: 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                sender: myId,
+                senderName: myDeviceName,
+                text: target.text || '',
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                replyTo: null,
+                forwarded: true,
+                targetPeer: destPeer === 'ALL' ? null : destPeer,
+                attachmentType: target.attachmentType || null,
+                attachmentName: target.attachmentName || null,
+                attachmentMime: target.attachmentMime || null,
+                attachmentData: target.attachmentData || null
+            };
+            const sent = broadcastChatPayload({ type: 'chat', ...fwdObj }, destPeer);
+            if (!sent) return;
+
+            chatMessages.push({ ...fwdObj, isMe: true });
+            saveChatHistory();
+            renderChatMessages();
+            scrollChatToBottom();
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Diteruskan ke ${destPeer === 'ALL' ? 'Semua' : destPeer}`, showConfirmButton: false, timer: 1800 });
         }
 
         function copyChatMessage(msgId) {
@@ -2145,38 +2749,79 @@
             });
         }
 
-        function broadcastChatPayload(payload) {
-            const targetPeers = Array.from(activeConnections.values());
-            if (targetPeers.length === 0) {
+        function sendChatControlPayload(payload, targetId = 'ALL') {
+            if (targetId && targetId !== 'ALL') {
+                const conn = activeConnections.get(targetId);
+                if (conn && conn.open) { try { conn.send(payload); } catch (e) {} }
+            } else {
+                activeConnections.forEach(conn => {
+                    if (conn && conn.open) { try { conn.send(payload); } catch (e) {} }
+                });
+            }
+        }
+
+        function broadcastChatPayload(payload, targetId = 'ALL') {
+            if (activeConnections.size === 0) {
                 Swal.fire({ toast: true, position: 'top', icon: 'warning', title: 'Belum ada perangkat terhubung!', showConfirmButton: false, timer: 2000 });
                 return false;
             }
-            targetPeers.forEach(conn => {
+            if (targetId && targetId !== 'ALL') {
+                const conn = activeConnections.get(targetId);
+                if (!conn || !conn.open) {
+                    Swal.fire({ toast: true, position: 'top', icon: 'warning', title: `Perangkat ${targetId} tidak terhubung!`, showConfirmButton: false, timer: 2000 });
+                    return false;
+                }
+                try { conn.send(payload); } catch (e) { return false; }
+                return true;
+            }
+            let sentAny = false;
+            activeConnections.forEach(conn => {
                 if (conn && conn.open) {
-                    try { conn.send(payload); } catch (e) {}
+                    try { conn.send(payload); sentAny = true; } catch (e) {}
                 }
             });
-            return true;
+            return sentAny;
         }
 
         function sendChatMessage(attachment = null) {
             const input = document.getElementById('chat-input');
             const text = input.value.trim();
+
+            // Jika sedang dalam mode Edit pesan
+            if (chatEditTargetId && !attachment) {
+                if (!text) return;
+                const msg = chatMessages.find(m => m.id === chatEditTargetId);
+                if (msg) {
+                    msg.text = text;
+                    msg.edited = true;
+                    saveChatHistory();
+                    renderChatMessages();
+                    sendChatControlPayload({ type: 'chat_edit', msgId: msg.id, newText: text }, msg.targetPeer || 'ALL');
+                }
+                input.value = '';
+                autoResizeChatInput();
+                cancelChatEdit();
+                return;
+            }
+
             if (!text && !attachment) return;
 
+            const dest = selectedChatTarget || 'ALL';
             const msgObj = {
                 id: 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
                 sender: myId,
+                senderName: myDeviceName,
                 text: text,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 replyTo: chatReplyTarget ? { ...chatReplyTarget } : null,
+                targetPeer: dest === 'ALL' ? null : dest,
                 attachmentType: attachment ? attachment.type : null,
                 attachmentName: attachment ? attachment.name : null,
                 attachmentMime: attachment ? attachment.mime : null,
                 attachmentData: attachment ? attachment.data : null
             };
 
-            const sent = broadcastChatPayload({ type: 'chat', ...msgObj });
+            const sent = broadcastChatPayload({ type: 'chat', ...msgObj }, dest);
             if (!sent) return;
 
             chatMessages.push({ ...msgObj, isMe: true });
@@ -2185,19 +2830,21 @@
             scrollChatToBottom();
 
             input.value = '';
-            input.style.height = 'auto';
+            autoResizeChatInput();
             cancelChatReply();
         }
 
         function receiveChatMessage(message, senderPeerId) {
-            // Hindari duplikasi di mode simulasi loopback
             if (chatMessages.some(m => m.id === message.id)) return;
             const msgObj = {
                 id: message.id || ('msg_' + Date.now()),
                 sender: message.sender || senderPeerId || 'Peer',
+                senderName: message.senderName || (peerDeviceInfo.get(senderPeerId)?.name) || '',
                 text: message.text || '',
                 time: message.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 replyTo: message.replyTo || null,
+                forwarded: !!message.forwarded,
+                targetPeer: message.targetPeer || null,
                 attachmentType: message.attachmentType || null,
                 attachmentName: message.attachmentName || null,
                 attachmentMime: message.attachmentMime || null,
@@ -2298,17 +2945,45 @@
             }
         }
 
+        function renderPinnedBar() {
+            const bar = document.getElementById('chat-pinned-bar');
+            const pinned = chatMessages.find(m => m.pinned);
+            if (!bar) return;
+            if (!pinned) {
+                bar.classList.add('hidden');
+                return;
+            }
+            document.getElementById('chat-pinned-sender').innerText = 'Disematkan • ' + (pinned.isMe ? 'Anda' : pinned.sender);
+            document.getElementById('chat-pinned-preview').innerText = pinned.text || (pinned.attachmentName ? `[Lampiran: ${pinned.attachmentName}]` : '[Pesan]');
+            bar.classList.remove('hidden');
+        }
+
         function renderChatMessages() {
+            renderPinnedBar();
             const container = document.getElementById('chat-messages');
             if (!container) return;
-            if (chatMessages.length === 0) {
-                container.innerHTML = `<p id="chat-empty-hint" class="text-xs text-gray-400 dark:text-gray-500 italic text-center my-auto">Belum ada pesan. Mulai obrolan 2 arah di sini.</p>`;
+
+            const listToShow = showStarredOnly ? chatMessages.filter(m => m.starred) : chatMessages;
+            if (listToShow.length === 0) {
+                container.innerHTML = `<p id="chat-empty-hint" class="text-xs text-gray-400 dark:text-gray-500 italic text-center my-auto">${showStarredOnly ? 'Belum ada pesan berbintang.' : 'Belum ada pesan. Mulai obrolan 2 arah di sini.'}</p>`;
                 return;
             }
             container.innerHTML = '';
-            chatMessages.forEach(msg => {
+            listToShow.forEach(msg => {
                 const wrap = document.createElement('div');
-                wrap.className = `flex flex-col max-w-[85%] ${msg.isMe ? 'self-end items-end' : 'self-start items-start'}`;
+                wrap.id = 'chat_msg_' + msg.id;
+                wrap.className = `flex flex-col max-w-[90%] ${msg.isMe ? 'self-end items-end' : 'self-start items-start'}`;
+
+                const fwdHtml = msg.forwarded
+                    ? `<div class="text-[10px] italic opacity-80 mb-0.5 flex items-center gap-1"><i class="fa-solid fa-share"></i> Diteruskan</div>`
+                    : '';
+
+                let privateBadge = '';
+                if (msg.targetPeer) {
+                    privateBadge = msg.isMe
+                        ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-pink-500/30 text-pink-100 ml-1">Privat ke ${escapeHtml(msg.targetPeer)}</span>`
+                        : `<span class="text-[9px] px-1.5 py-0.2 rounded bg-pink-100 dark:bg-pink-900/50 text-pink-700 dark:text-pink-300 ml-1">Privat</span>`;
+                }
 
                 let replyHtml = '';
                 if (msg.replyTo) {
@@ -2343,22 +3018,36 @@
 
                 const textHtml = msg.text ? `<div class="text-xs sm:text-sm break-words leading-relaxed">${formatChatText(msg.text)}</div>` : '';
                 const bubbleClass = msg.isMe
-                    ? 'bg-indigo-600 text-white rounded-2xl rounded-br-sm'
-                    : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded-2xl rounded-bl-sm';
+                    ? `bg-indigo-600 text-white rounded-2xl rounded-br-sm ${msg.starred ? 'ring-2 ring-amber-400' : ''}`
+                    : `bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border ${msg.starred ? 'border-amber-400 ring-1 ring-amber-400' : 'border-gray-200 dark:border-gray-700'} rounded-2xl rounded-bl-sm`;
+
+                const senderDisplay = msg.isMe
+                    ? 'Anda'
+                    : (msg.senderName ? `${escapeHtml(msg.sender)} (${escapeHtml(msg.senderName)})` : escapeHtml(msg.sender));
+
+                const editedTag = msg.edited ? ' <span class="italic opacity-75">(diedit)</span>' : '';
+                const pinBadge = msg.pinned ? '<i class="fa-solid fa-thumbtack text-amber-400 ml-1" title="Disematkan"></i>' : '';
+                const starBadge = msg.starred ? '<i class="fa-solid fa-star text-amber-400 ml-1" title="Berbintang"></i>' : '';
+
+                const editBtnHtml = (msg.isMe && msg.text)
+                    ? `<button onclick="startEditChatMessage('${msg.id}')" class="hover:opacity-100 opacity-75 p-0.5" title="Edit"><i class="fa-solid fa-pen"></i></button>`
+                    : '';
 
                 wrap.innerHTML = `
-                    <span class="text-[10px] text-gray-400 mb-0.5 px-1">${msg.isMe ? 'Anda' : escapeHtml(msg.sender)} • ${escapeHtml(msg.time)}</span>
+                    <span class="text-[10px] text-gray-400 mb-0.5 px-1 flex items-center flex-wrap">${senderDisplay} • ${escapeHtml(msg.time)}${editedTag}${pinBadge}${starBadge}${privateBadge}</span>
                     <div class="${bubbleClass} px-3 py-2 shadow-sm relative group">
+                        ${fwdHtml}
                         ${replyHtml}
                         ${attachHtml}
                         ${textHtml}
-                        <div class="flex items-center justify-end gap-2 mt-1 pt-1 border-t ${msg.isMe ? 'border-white/15 text-indigo-100' : 'border-gray-100 dark:border-gray-700 text-gray-400'} text-[10px]">
-                            <button onclick="setChatReply('${msg.id}')" class="hover:opacity-100 opacity-75 flex items-center gap-0.5" title="Balas / Tag Pesan">
-                                <i class="fa-solid fa-reply"></i> Balas
-                            </button>
-                            <button onclick="copyChatMessage('${msg.id}')" class="hover:opacity-100 opacity-75 flex items-center gap-0.5" title="Salin Pesan">
-                                <i class="fa-regular fa-copy"></i> Salin
-                            </button>
+                        <div class="flex items-center justify-end gap-2 mt-1 pt-1 border-t ${msg.isMe ? 'border-white/15 text-indigo-100' : 'border-gray-100 dark:border-gray-700 text-gray-400'} text-[11px]">
+                            <button onclick="setChatReply('${msg.id}')" class="hover:opacity-100 opacity-75 p-0.5" title="Balas"><i class="fa-solid fa-reply"></i></button>
+                            <button onclick="copyChatMessage('${msg.id}')" class="hover:opacity-100 opacity-75 p-0.5" title="Salin"><i class="fa-regular fa-copy"></i></button>
+                            ${editBtnHtml}
+                            <button onclick="togglePinChatMessage('${msg.id}')" class="hover:opacity-100 ${msg.pinned ? 'text-amber-300 opacity-100' : 'opacity-75'} p-0.5" title="${msg.pinned ? 'Lepas Pin' : 'Pin'}"><i class="fa-solid fa-thumbtack"></i></button>
+                            <button onclick="toggleStarChatMessage('${msg.id}')" class="hover:opacity-100 ${msg.starred ? 'text-amber-300 opacity-100' : 'opacity-75'} p-0.5" title="${msg.starred ? 'Hapus Bintang' : 'Bintang'}"><i class="${msg.starred ? 'fa-solid' : 'fa-regular'} fa-star"></i></button>
+                            <button onclick="forwardChatMessage('${msg.id}')" class="hover:opacity-100 opacity-75 p-0.5" title="Teruskan ke ID lain"><i class="fa-solid fa-share"></i></button>
+                            <button onclick="deleteChatMessage('${msg.id}')" class="hover:text-red-400 opacity-75 p-0.5" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
                         </div>
                     </div>
                 `;
@@ -2371,27 +3060,32 @@
             if (container) container.scrollTop = container.scrollHeight;
         }
 
-        // Enter untuk kirim, Shift+Enter untuk baris baru
+        function autoResizeChatInput() {
+            const input = document.getElementById('chat-input');
+            if (!input) return;
+            input.style.height = 'auto';
+            input.style.height = Math.min(input.scrollHeight, 96) + 'px';
+        }
+
+        // Enter di keyboard HP/PC selalu ganti baris (kirim hanya lewat tombol kirim)
         document.addEventListener('DOMContentLoaded', () => {
             const chatInput = document.getElementById('chat-input');
             if (chatInput) {
-                chatInput.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        sendChatMessage();
-                    }
-                });
+                chatInput.addEventListener('input', autoResizeChatInput);
             }
         });
 
         // --- INIT ---
         window.onload = () => {
-            setLanguage('id'); 
+            setLanguage('id');
+            updateSoundButtonUI();
+            detectHighEntropyDeviceName();
             checkUrlForAutoConnect();
             initPeer();
             setupDragAndDrop();
             loadChatHistory();
             updateChatPeerStatus();
+            requestWakeLock();
         };
 
     </script>
