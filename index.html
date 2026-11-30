@@ -2,7 +2,7 @@
 <html lang="id" class="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>KirimCepat - P2P Multi-Peer Web Transfer</title>
     
     <!-- Tailwind CSS -->
@@ -120,6 +120,37 @@
             0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
             50% { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0); }
             100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+        /* Popup Chat 100% layar HP dikurangi ukuran keyboard, kotak ketik selalu di atas keyboard */
+        html.chat-mobile-open,
+        body.chat-mobile-open {
+            overflow: hidden !important;
+            overscroll-behavior: none !important;
+        }
+        @media (max-width: 639px) {
+            #chat-popup {
+                position: fixed !important;
+                top: var(--chat-vv-top, 0px) !important;
+                left: var(--chat-vv-left, 0px) !important;
+                right: auto !important;
+                bottom: auto !important;
+                width: var(--chat-vv-width, 100vw) !important;
+                max-width: none !important;
+                height: var(--chat-vv-height, 100dvh) !important;
+                max-height: var(--chat-vv-height, 100dvh) !important;
+                border-radius: 0 !important;
+                border: none !important;
+                margin: 0 !important;
+                animation: none !important;
+                transform: none !important;
+            }
+            #chat-messages {
+                min-height: 0 !important;
+                overscroll-behavior: contain;
+            }
+            #chat-input {
+                font-size: 16px !important;
+            }
         }
     </style>
 </head>
@@ -437,7 +468,7 @@
         </div>
 
         <!-- Chat Messages Area -->
-        <div id="chat-messages" class="flex-1 overflow-y-auto p-2.5 sm:p-3 flex flex-col gap-2 bg-gray-50 dark:bg-gray-950/60">
+        <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 flex flex-col gap-2 bg-gray-50 dark:bg-gray-950/60">
             <p id="chat-empty-hint" class="text-xs text-gray-400 dark:text-gray-500 italic text-center my-auto">Belum ada pesan. Mulai obrolan 2 arah di sini.</p>
         </div>
 
@@ -2583,6 +2614,51 @@
             if (select) selectedChatTarget = select.value;
         }
 
+        function updateChatPopupViewport() {
+            const popup = document.getElementById('chat-popup');
+            if (!popup || popup.classList.contains('hidden')) return;
+
+            const isMobile = window.innerWidth < 640;
+            if (!isMobile) {
+                document.documentElement.classList.remove('chat-mobile-open');
+                document.body.classList.remove('chat-mobile-open');
+                popup.style.removeProperty('--chat-vv-top');
+                popup.style.removeProperty('--chat-vv-left');
+                popup.style.removeProperty('--chat-vv-width');
+                popup.style.removeProperty('--chat-vv-height');
+                return;
+            }
+
+            document.documentElement.classList.add('chat-mobile-open');
+            document.body.classList.add('chat-mobile-open');
+
+            if (window.visualViewport) {
+                const vv = window.visualViewport;
+                popup.style.setProperty('--chat-vv-height', `${Math.round(vv.height)}px`);
+                popup.style.setProperty('--chat-vv-width', `${Math.round(vv.width)}px`);
+                popup.style.setProperty('--chat-vv-top', `${Math.round(vv.offsetTop)}px`);
+                popup.style.setProperty('--chat-vv-left', `${Math.round(vv.offsetLeft)}px`);
+            } else {
+                popup.style.setProperty('--chat-vv-height', `${window.innerHeight}px`);
+                popup.style.setProperty('--chat-vv-width', `${window.innerWidth}px`);
+                popup.style.setProperty('--chat-vv-top', '0px');
+                popup.style.setProperty('--chat-vv-left', '0px');
+            }
+
+            const chatInput = document.getElementById('chat-input');
+            if (chatInput && document.activeElement === chatInput) {
+                scrollChatToBottom();
+            }
+        }
+
+        function scheduleChatViewportSync() {
+            updateChatPopupViewport();
+            requestAnimationFrame(updateChatPopupViewport);
+            setTimeout(updateChatPopupViewport, 100);
+            setTimeout(updateChatPopupViewport, 300);
+            setTimeout(updateChatPopupViewport, 500);
+        }
+
         function toggleChatPopup(e) {
             if (e) e.stopPropagation();
             const popup = document.getElementById('chat-popup');
@@ -2596,10 +2672,12 @@
 
                 chatUnreadCount = 0;
                 updateChatUnreadBadge();
+                scheduleChatViewportSync();
                 scrollChatToBottom();
                 setTimeout(() => {
                     const input = document.getElementById('chat-input');
                     if (input) input.focus({ preventScroll: true });
+                    scheduleChatViewportSync();
                 }, 100);
             } else {
                 hideChatPopup();
@@ -2608,7 +2686,15 @@
 
         function hideChatPopup() {
             const popup = document.getElementById('chat-popup');
-            if (popup) popup.classList.add('hidden');
+            if (popup) {
+                popup.classList.add('hidden');
+                popup.style.removeProperty('--chat-vv-top');
+                popup.style.removeProperty('--chat-vv-left');
+                popup.style.removeProperty('--chat-vv-width');
+                popup.style.removeProperty('--chat-vv-height');
+            }
+            document.documentElement.classList.remove('chat-mobile-open');
+            document.body.classList.remove('chat-mobile-open');
             // Tampilkan kembali tombol chat & sound on/off saat layar chat ditutup
             const chatFab = document.getElementById('chat-fab');
             const soundFab = document.getElementById('sound-fab');
@@ -3251,9 +3337,27 @@
 
         // Enter di keyboard HP/PC selalu ganti baris (kirim hanya lewat tombol kirim, kursor tetap di kotak chat)
         document.addEventListener('DOMContentLoaded', () => {
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', updateChatPopupViewport);
+                window.visualViewport.addEventListener('scroll', updateChatPopupViewport);
+            }
+            window.addEventListener('resize', updateChatPopupViewport);
+            window.addEventListener('orientationchange', scheduleChatViewportSync);
+
             const chatInput = document.getElementById('chat-input');
             if (chatInput) {
-                chatInput.addEventListener('input', autoResizeChatInput);
+                chatInput.addEventListener('input', () => {
+                    autoResizeChatInput();
+                    updateChatPopupViewport();
+                });
+                chatInput.addEventListener('focus', () => {
+                    scheduleChatViewportSync();
+                    setTimeout(scrollChatToBottom, 200);
+                });
+                chatInput.addEventListener('blur', () => {
+                    setTimeout(updateChatPopupViewport, 100);
+                    setTimeout(updateChatPopupViewport, 300);
+                });
             }
             const chatSendBtn = document.getElementById('chat-send-btn');
             if (chatSendBtn) {
